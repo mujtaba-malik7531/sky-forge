@@ -1,0 +1,785 @@
+/* ==========================================================================
+   Hangar — fleet selection, live 3D stage, specification sheet
+   ========================================================================== */
+
+.hangar {
+  padding-bottom: 104px;
+}
+
+.hangar-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 40px;
+  padding-top: 52px;
+  padding-bottom: 30px;
+}
+
+.hangar-head h1 {
+  margin-top: 12px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(40px, 4.6vw, 64px);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.hangar-head > p {
+  max-width: 46ch;
+  padding-bottom: 4px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+
+.hangar-grid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 316px;
+  grid-template-areas: 'list stage detail';
+  gap: 18px;
+  align-items: stretch;
+}
+
+/* ------------------------------ Aircraft list ------------------------------ */
+
+.hangar-list {
+  grid-area: list;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hangar-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px 36px minmax(0, 1fr) 14px;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px 12px 12px;
+  text-align: left;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line-soft);
+  background: var(--bg-2);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.hangar-item::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--cyan);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.hangar-item:hover {
+  border-color: var(--line-strong);
+  background: var(--bg-3);
+}
+
+.hangar-item.is-active {
+  border-color: var(--cyan-line);
+  background: rgba(73, 197, 232, 0.07);
+}
+
+.hangar-item.is-active::before {
+  opacity: 1;
+}
+
+.hangar-item-n {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-4);
+}
+
+.hangar-item.is-active .hangar-item-n {
+  color: var(--cyan);
+}
+
+.hangar-item-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line-soft);
+  background: var(--bg-inset);
+  color: var(--text-3);
+  transition:
+    color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+
+.hangar-item:hover .hangar-item-icon {
+  color: var(--text);
+}
+
+.hangar-item.is-active .hangar-item-icon {
+  color: var(--cyan);
+  border-color: var(--cyan-line);
+  background: var(--cyan-soft);
+}
+
+.hangar-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hangar-item-text strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.hangar-item-text small {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-3);
+}
+
+.hangar-item-arrow {
+  color: var(--text-4);
+  opacity: 0;
+  transform: translateX(-3px);
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.hangar-item:hover .hangar-item-arrow {
+  opacity: 0.7;
+  transform: none;
+}
+
+.hangar-item.is-active .hangar-item-arrow {
+  opacity: 1;
+  transform: none;
+  color: var(--cyan);
+}
+
+.hangar-note {
+  margin-top: auto;
+  padding: 18px 2px 2px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.hangar-note .eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.hangar-note p {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-3);
+}
+
+/* ---------------------------------- Stage ---------------------------------- */
+
+.hangar-stage {
+  grid-area: stage;
+  position: relative;
+  min-height: 580px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: #050b14;
+}
+
+.hangar-stage-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(5, 11, 20, 0) 58%, rgba(5, 11, 20, 0.72) 100%);
+}
+
+.hangar-canvas {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.hangar-canvas:active {
+  cursor: grabbing;
+}
+
+.hangar-plate {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgba(5, 12, 22, 0.88);
+  pointer-events: none;
+}
+
+.hangar-plate .eyebrow {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.hangar-plate strong {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 13.5px;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.hangar-badges {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hangar-badges span {
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: rgba(5, 12, 22, 0.88);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.hangar-badges span:first-child {
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+
+.hangar-stage-foot {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 18px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.hangar-silhouette {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 62px;
+  flex: none;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgba(5, 12, 22, 0.88);
+  color: var(--cyan);
+}
+
+.hangar-stage-foot .eyebrow {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.hangar-stage-foot h2 {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(28px, 2.8vw, 40px);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+/* --------------------------------- Detail ---------------------------------- */
+
+.hangar-detail {
+  grid-area: detail;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--bg-2);
+}
+
+.detail-head .eyebrow {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.detail-head h2 {
+  margin-top: 8px;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 30px;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+.detail-engine {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-2);
+}
+
+.detail-desc {
+  margin-top: 14px;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: var(--text-2);
+}
+
+.detail-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bar-head span {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-3);
+}
+
+.bar-head b {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.bar-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--slate);
+  overflow: hidden;
+}
+
+.bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--cyan);
+  transition: width 0.5s var(--ease);
+}
+
+.detail-highlights {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.detail-highlights li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.detail-highlights svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--green);
+}
+
+.detail-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.detail-specs > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.detail-specs dt {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.detail-specs dd {
+  max-width: 100%;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.detail-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.detail-actions .btn {
+  width: 100%;
+}
+
+.detail-hint {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-3);
+  text-align: center;
+}
+
+/* -------------------------------- Compare ---------------------------------- */
+
+.compare-wrap {
+  margin-top: 56px;
+}
+
+.compare-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.compare-head .eyebrow {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.compare-head h2 {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.compare-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--bg-2);
+}
+
+.compare-table {
+  width: 100%;
+  min-width: 660px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.compare-table th,
+.compare-table td {
+  padding: 12px 20px;
+  text-align: left;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.compare-table thead th {
+  background: var(--bg-inset);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-3);
+}
+
+.compare-table thead th button {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  color: var(--text-2);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.compare-table thead th button:hover {
+  color: var(--text);
+}
+
+.compare-table thead th.is-active {
+  background: var(--bg-3);
+  box-shadow: inset 0 -2px 0 var(--cyan);
+}
+
+.compare-table thead th.is-active button {
+  color: var(--text);
+}
+
+.compare-table tbody th {
+  width: 26%;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+.compare-table tbody td {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.compare-table tbody td.is-active {
+  color: var(--text);
+  background: rgba(73, 197, 232, 0.05);
+}
+
+.compare-table tbody tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.compare-table tbody tr:last-child th,
+.compare-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* ------------------------------- Responsive -------------------------------- */
+
+@media (max-width: 1240px) {
+  .hangar-grid {
+    grid-template-columns: 264px minmax(0, 1fr) 284px;
+    gap: 14px;
+  }
+
+  .hangar-item {
+    grid-template-columns: 16px 34px minmax(0, 1fr);
+    gap: 8px;
+    padding: 11px 10px 11px 10px;
+  }
+
+  .hangar-item-arrow {
+    display: none;
+  }
+
+  .hangar-item-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .hangar-stage-foot h2 {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 1040px) {
+  .hangar-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'stage'
+      'list'
+      'detail';
+    gap: 16px;
+  }
+
+  .hangar-stage {
+    min-height: 0;
+    height: clamp(340px, 54vw, 500px);
+  }
+
+  .hangar-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .hangar-item {
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding: 10px 12px;
+  }
+
+  .hangar-item::before,
+  .hangar-item-n,
+  .hangar-item-arrow {
+    display: none;
+  }
+
+  .hangar-list .hangar-note {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+    padding-top: 14px;
+  }
+
+  .hangar-note p {
+    max-width: 68ch;
+  }
+
+  .hangar-detail {
+    padding: 22px 20px 20px;
+  }
+
+  .detail-specs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 20px;
+  }
+}
+
+@media (max-width: 780px) {
+  .hangar {
+    padding-bottom: 72px;
+  }
+
+  .hangar-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding-top: 32px;
+    padding-bottom: 22px;
+  }
+
+  .hangar-head h1 {
+    font-size: clamp(38px, 10vw, 52px);
+  }
+
+  .hangar-head > p {
+    padding-bottom: 0;
+    font-size: 14.5px;
+  }
+
+  .hangar-stage {
+    height: clamp(300px, 74vw, 440px);
+  }
+
+  .hangar-badges span:last-child {
+    display: none;
+  }
+
+  .hangar-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hangar-item {
+    grid-template-columns: 20px 36px minmax(0, 1fr) 16px;
+    padding: 11px 12px;
+  }
+
+  .hangar-item::before {
+    display: block;
+  }
+
+  .hangar-item-n,
+  .hangar-item-arrow {
+    display: inline-flex;
+  }
+
+  .detail-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 18px;
+  }
+
+  .compare-wrap {
+    margin-top: 40px;
+  }
+
+  .compare-head h2 {
+    font-size: 24px;
+  }
+
+  .compare-table th,
+  .compare-table td {
+    padding: 11px 14px;
+  }
+}
+
+@media (max-width: 520px) {
+  .hangar-plate {
+    top: 12px;
+    left: 12px;
+  }
+
+  .hangar-badges {
+    top: 12px;
+    right: 12px;
+  }
+
+  .hangar-stage-foot {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+  }
+
+  .hangar-silhouette {
+    width: 60px;
+    height: 52px;
+  }
+
+  .hangar-silhouette svg {
+    width: 46px;
+    height: 46px;
+  }
+
+  .detail-head h2 {
+    font-size: 26px;
+  }
+}

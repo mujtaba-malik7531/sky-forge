@@ -1,0 +1,648 @@
+/* ==========================================================================
+   Responsive behaviour — top bar on small screens, simulator layouts
+   Screen-specific breakpoints live in home.css, hangar.css, planner.css,
+   overlays.css and sim.css.
+   ========================================================================== */
+
+/* ------------------------------ Desktop simulator ------------------------------ */
+
+@media (max-width: 1240px) {
+  .sim-top-center {
+    width: min(600px, calc(100% - 560px));
+    min-width: 300px;
+  }
+
+  .sim-dock {
+    --inst-w: clamp(72px, 7.4vw, 98px);
+    gap: 9px;
+    padding: 9px 11px;
+  }
+
+  .sim-dock .fuel-gauge {
+    width: calc(var(--inst-w) * 1.15);
+  }
+}
+
+@media (max-width: 1040px) {
+  /* Desktop simulator shrinks its chrome gracefully on tablets */
+  .sim-status {
+    min-width: 0;
+    max-width: 216px;
+    padding: 9px 11px 8px;
+  }
+
+  .status-main strong {
+    font-size: 17px;
+  }
+
+  .systems {
+    top: 96px;
+    width: 186px;
+  }
+
+  .thr-track {
+    height: 146px;
+  }
+
+  .sim-right {
+    width: 208px;
+  }
+}
+
+/* --------------------------------- Mobile top bar ------------------------------ */
+
+@media (max-width: 760px) {
+  :root {
+    --topbar-h: 58px;
+  }
+
+  .topbar-inner {
+    gap: 8px;
+  }
+
+  .topbar-inner.container {
+    padding: 0 14px;
+  }
+
+  .topbar-brand .brand-text {
+    display: none;
+  }
+
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+  }
+
+  .topnav {
+    margin-left: 0;
+    gap: 0;
+  }
+
+  .nav-full {
+    display: none;
+  }
+
+  .nav-short {
+    display: inline;
+  }
+
+  .nav-link {
+    padding: 0 9px;
+    font-size: 12.5px;
+  }
+
+  .nav-link.is-active::after {
+    left: 9px;
+    right: 9px;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .fly-full {
+    display: none;
+  }
+
+  .fly-short {
+    display: inline;
+  }
+
+  .topbar-fly {
+    padding: 0 13px;
+  }
+
+  .topbar-gear {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* ==========================================================================
+   Simulator compact layout
+   ========================================================================== */
+
+/* Compact layout applies on coarse pointers, narrow or short viewports.
+   The component drives `.is-compact`; these rules refine by size. */
+
+.sim-ui.is-compact .sim-status {
+  top: max(10px, env(safe-area-inset-top, 0px));
+  left: max(10px, env(safe-area-inset-left, 0px));
+  max-width: min(56vw, 240px);
+  padding: 8px 11px 7px;
+  border-radius: 10px;
+}
+
+.sim-ui.is-compact .status-main strong {
+  font-size: 17px;
+}
+
+.sim-ui.is-compact .status-reg {
+  font-size: 10.5px;
+}
+
+.sim-ui.is-compact .status-route {
+  margin-top: 3px;
+  font-size: 9.5px;
+}
+
+.sim-ui.is-compact .status-meta {
+  display: none;
+}
+
+.sim-ui.is-compact .sim-quickbar {
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  gap: 1px;
+  padding: 3px;
+}
+
+.sim-ui.is-compact .qbtn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+}
+
+.sim-ui.is-compact .qbtn kbd,
+.sim-ui.is-compact .qbtn-lbl {
+  display: none;
+}
+
+.sim-ui.is-compact .sim-top-center {
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 58px);
+  width: min(520px, calc(100vw - 20px));
+  min-width: 0;
+  gap: 6px;
+}
+
+.sim-ui.is-compact .hud-strip {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.sim-ui.is-compact .hud-strip > div {
+  padding: 6px 9px 5px;
+  gap: 3px;
+}
+
+.sim-ui.is-compact .hud-strip b {
+  font-size: 16px;
+}
+
+.sim-ui.is-compact .hud-strip span {
+  font-size: 7px;
+  letter-spacing: 0.02em;
+}
+
+.sim-ui.is-compact .hud-strip i {
+  display: none;
+}
+
+.sim-ui.is-compact .warn-pill {
+  padding: 4px 9px;
+  font-size: 9px;
+}
+
+.sim-ui.is-compact .sim-toasts {
+  position: fixed;
+  left: 50%;
+  top: 42%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  z-index: 8;
+}
+
+/* Instrument dock becomes a scrollable strip beneath the HUD */
+.sim-ui.is-compact .sim-dock {
+  --inst-w: 64px;
+  left: 50%;
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 96px);
+  bottom: auto;
+  gap: 7px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 6px 9px;
+  border-radius: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  justify-content: flex-start;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+
+.sim-ui.is-compact .sim-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.sim-ui.is-compact .sim-dock .instrument-ai {
+  width: calc(var(--inst-w) * 1.12);
+}
+
+.sim-ui.is-compact .sim-dock .instrument-engine {
+  width: calc(var(--inst-w) * 0.9);
+}
+
+.sim-ui.is-compact .sim-dock .fuel-gauge {
+  width: calc(var(--inst-w) * 1.25);
+}
+
+.sim-ui.is-compact .dock-sep {
+  height: 40px;
+}
+
+.sim-ui.is-compact .dock-group {
+  gap: 6px;
+}
+
+.sim-ui.is-compact .warn-stack {
+  position: fixed;
+  left: 50%;
+  bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+  top: auto;
+  z-index: 8;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+
+.sim-ui.is-compact .task-hud {
+  position: fixed;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 192px);
+  width: min(216px, 48vw);
+  padding: 8px 10px;
+  border-radius: 10px;
+  z-index: 5;
+}
+
+.sim-ui.is-compact .task-hud-head strong {
+  font-size: 13px;
+}
+
+.sim-ui.is-compact .task-count {
+  font-size: 10.5px;
+}
+
+.sim-ui.is-compact .task-next {
+  height: 21px;
+  font-size: 9.5px;
+  padding: 0 7px;
+}
+
+.sim-ui.is-compact .task-steps {
+  gap: 3px;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+
+.sim-ui.is-compact .task-steps li {
+  font-size: 10px;
+  gap: 6px;
+}
+
+.sim-ui.is-compact .step-dot {
+  width: 14px;
+  height: 14px;
+  font-size: 8px;
+}
+
+.sim-ui.is-compact .landing-card {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  top: calc(max(10px, env(safe-area-inset-top, 0px)) + 66px);
+  width: min(232px, 58vw);
+  z-index: 6;
+  padding: 9px 10px;
+}
+
+.sim-ui.is-compact .landing-grid {
+  gap: 5px 8px;
+  margin-top: 7px;
+  padding-top: 7px;
+}
+
+.sim-ui.is-compact .landing-score strong {
+  font-size: 19px;
+}
+
+/* Phone portrait: status + quickbar share a row, dock scrolls beneath HUD */
+@media (max-width: 600px) {
+  .sim-ui.is-compact .sim-top-center {
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 54px);
+  }
+
+  .sim-ui.is-compact .sim-dock {
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 92px);
+  }
+
+  .sim-ui.is-compact .status-route {
+    max-width: 34vw;
+  }
+
+  .sim-ui.is-compact .task-hud {
+    top: calc(max(10px, env(safe-area-inset-top, 0px)) + 200px);
+    width: min(178px, 46vw);
+  }
+
+  .sim-ui.is-compact .task-hud .task-steps li:not(.active):not(.done) {
+    display: none;
+  }
+
+  .sim-ui.is-compact .touch-stick {
+    width: clamp(104px, 31vw, 136px);
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .sim-ui.is-compact .touch-throttle {
+    height: 164px;
+    width: 46px;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .sim-ui.is-compact .touch-cluster {
+    right: calc(max(8px, env(safe-area-inset-right, 0px)) + 54px);
+    width: calc(100vw - 104px - 182px + 8px);
+    max-width: 190px;
+    min-width: 132px;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .sim-ui.is-compact .touch-round {
+    width: 42px;
+    height: 42px;
+  }
+
+  .sim-ui.is-compact .touch-yaw {
+    gap: 8px;
+  }
+
+  .sim-ui.is-compact .touch-btn {
+    min-height: 38px;
+    font-size: 8.5px;
+    border-radius: 9px;
+  }
+
+  .sim-ui.is-compact .touch-pad {
+    gap: 4px;
+  }
+}
+
+/* Short landscape (phones on their side, small laptop windows) */
+@media (max-height: 520px) {
+  .sim-ui.is-compact .sim-dock {
+    top: calc(max(8px, env(safe-area-inset-top, 0px)) + 44px);
+    bottom: auto;
+    left: auto;
+    right: max(8px, env(safe-area-inset-right, 0px));
+    --inst-w: 46px;
+    padding: 4px 7px;
+    gap: 5px;
+    max-width: 252px;
+    border-radius: 10px;
+    transform: none;
+  }
+
+  .sim-ui.is-compact .warn-stack {
+    position: static;
+    left: auto;
+    bottom: auto;
+    width: auto;
+    max-width: 100%;
+    transform: none;
+  }
+
+  .sim-ui.is-compact .dock-sep {
+    height: 28px;
+  }
+
+  .sim-ui.is-compact .sim-dock .fuel-gauge {
+    width: calc(var(--inst-w) * 1.3);
+  }
+
+  .sim-ui.is-compact .fuel-sub,
+  .sim-ui.is-compact .fuel-head {
+    display: none;
+  }
+
+  .sim-ui.is-compact .sim-top-center {
+    top: max(8px, env(safe-area-inset-top, 0px));
+    width: min(420px, calc(100vw - 430px));
+  }
+
+  .sim-ui.is-compact .task-hud {
+    top: calc(max(8px, env(safe-area-inset-top, 0px)) + 62px);
+    width: min(188px, 28vw);
+    padding: 6px 8px;
+  }
+
+  .sim-ui.is-compact .task-hud-head strong {
+    font-size: 12px;
+  }
+
+  .sim-ui.is-compact .task-hud .task-steps li:not(.active) {
+    display: none;
+  }
+
+  .sim-ui.is-compact .task-steps {
+    margin-top: 5px;
+    padding-top: 5px;
+  }
+
+  .sim-ui.is-compact .sim-status {
+    padding: 6px 9px;
+  }
+
+  .sim-ui.is-compact .status-main strong {
+    font-size: 15px;
+  }
+
+  .sim-ui.is-compact .status-route {
+    display: none;
+  }
+
+  .sim-ui.is-compact .qbtn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .sim-ui.is-compact .touch-stick {
+    width: clamp(92px, 30vh + 18px, 124px);
+    left: max(10px, env(safe-area-inset-left, 0px));
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .sim-ui.is-compact .touch-throttle {
+    height: 144px;
+    width: 44px;
+    right: max(8px, env(safe-area-inset-right, 0px));
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .sim-ui.is-compact .touch-cluster {
+    left: 50%;
+    right: auto;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    width: min(46vw, 250px);
+    transform: translateX(-50%);
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .sim-ui.is-compact .touch-yaw {
+    gap: 8px;
+  }
+
+  .sim-ui.is-compact .touch-round {
+    width: 40px;
+    height: 40px;
+  }
+
+  .sim-ui.is-compact .touch-pad {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sim-ui.is-compact .touch-btn {
+    min-height: 34px;
+    font-size: 8px;
+    gap: 0;
+    border-radius: 9px;
+  }
+
+  .sim-ui.is-compact .touch-btn small {
+    display: block;
+    font-size: 6.5px;
+    letter-spacing: 0.02em;
+  }
+
+  .sim-ui.is-compact .touch-label {
+    display: none;
+  }
+
+  .sim-ui.is-compact .landing-card {
+    top: calc(max(8px, env(safe-area-inset-top, 0px)) + 82px);
+    width: min(196px, 28vw);
+  }
+
+  .sim-ui.is-compact .landing-grid {
+    display: none;
+  }
+
+  .sim-ui.is-compact .sim-toasts {
+    top: 30%;
+  }
+
+  .sim-ui.is-compact .warn-pill {
+    font-size: 8.5px;
+    padding: 3px 8px;
+  }
+}
+
+/* Icon-only quick bar on narrower desktops so it never collides with the HUD strip */
+@media (max-width: 1520px) and (min-width: 821px) and (min-height: 521px) {
+  .sim-quickbar .qbtn {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .sim-quickbar .qbtn kbd,
+  .sim-quickbar .qbtn-lbl {
+    display: none;
+  }
+}
+
+/* Touch landscape refinement for the HUD strip sizing */
+@media (max-height: 520px) and (max-width: 940px) {
+  .sim-ui.is-compact .sim-dock {
+    max-width: 252px;
+  }
+
+  .sim-ui.is-compact .sim-top-center {
+    width: min(420px, calc(100vw - 420px));
+    min-width: 250px;
+  }
+}
+
+/* Very narrow landscape (small phones, tiny desktop windows): keep the four
+   primary HUD cells at full size and let the optional G / AOA cells go. */
+@media (max-height: 520px) and (max-width: 760px) {
+  .sim-ui.is-compact .sim-top-center {
+    width: min(300px, calc(100vw - 310px));
+    min-width: 232px;
+  }
+
+  .sim-ui.is-compact .hud-strip > div {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 5px 6px 4px;
+    gap: 2px;
+  }
+
+  .sim-ui.is-compact .hud-strip > div:nth-child(5),
+  .sim-ui.is-compact .hud-strip > div:nth-child(6) {
+    display: none;
+  }
+
+  .sim-ui.is-compact .hud-strip b {
+    font-size: 15px;
+  }
+
+  .sim-ui.is-compact .status-reg {
+    display: none;
+  }
+}
+
+/* Narrow phone: hide optional engine + fuel from the dock strip */
+@media (max-width: 430px) {
+  .sim-ui.is-compact .sim-dock {
+    --inst-w: 58px;
+  }
+
+  .sim-ui.is-compact .sim-dock .instrument-engine,
+  .sim-ui.is-compact .sim-dock .instrument-fuel {
+    display: none;
+  }
+
+  .sim-ui.is-compact .dock-sep {
+    display: none;
+  }
+}
+
+/* Desktop-only helpers (hidden on compact simulator) */
+.sim-ui.is-compact .sim-right,
+.sim-ui.is-compact .systems {
+  display: none;
+}
+
+/* Reduced motion: keep simulator controls crisp, remove decorative motion */
+@media (prefers-reduced-motion: reduce) {
+  .live-dot::after,
+  .wp-dot,
+  .warn-pill.blink,
+  .fuel-gauge.fuel-low .fuel-value,
+  .gear-leds i.transit {
+    animation: none !important;
+  }
+
+  .screen {
+    animation: none;
+  }
+
+  .btn:hover:not(:disabled),
+  .fleet-row:hover,
+  .airport-card:hover,
+  .feature-card:hover,
+  .mode-card:hover {
+    transform: none;
+  }
+}

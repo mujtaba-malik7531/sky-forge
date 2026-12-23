@@ -1,0 +1,231 @@
+﻿qa-challenge.mjs:68: await page.locator('.topbar-fly').click()
+qa-challenge.mjs:70: await page.locator('.topbar-fly').click()
+qa-challenge.mjs:71: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-challenge.mjs:76: title: document.querySelector('.task-hud-head strong')?.textContent?.trim(),
+qa-challenge.mjs:77: badge: document.querySelector('.task-hud .eyebrow')?.textContent?.trim(),
+qa-challenge.mjs:78: steps: [...document.querySelectorAll('.task-steps li')].map((l) => l.textContent.replace(/\s+/g, ' ').trim()),
+qa-challenge.mjs:79: status: document.querySelector('.status-route')?.textContent?.replace(/\s+/g, ' ').trim(),
+qa-challenge.mjs:115: debrief: !!document.querySelector('.debrief-card'),
+qa-challenge.mjs:116: eyebrow: document.querySelector('.debrief-card .eyebrow')?.textContent?.trim(),
+qa-challenge.mjs:117: title: document.querySelector('.debrief-card h2')?.textContent?.trim(),
+qa-challenge.mjs:118: result: document.querySelector('.debrief-result')?.textContent?.trim(),
+qa-challenge.mjs:119: pass: document.querySelector('.debrief-result')?.classList.contains('is-pass'),
+qa-challenge.mjs:120: starsOn: document.querySelectorAll('.debrief-stars .star-on').length,
+qa-challenge.mjs:121: grade: document.querySelector('.debrief-grade')?.innerText?.replace(/\n+/g, ' ').trim(),
+qa-challenge.mjs:122: stats: [...document.querySelectorAll('.debrief-stats > div')].map((d) => d.innerText.replace(/\n+/g, '=')),
+qa-challenge.mjs:123: stepsDone: document.querySelectorAll('.debrief-step.done').length,
+qa-challenge.mjs:124: stepsTotal: document.querySelectorAll('.debrief-step').length,
+qa-challenge.mjs:125: buttons: [...document.querySelectorAll('.debrief-actions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()),
+qa-challenge.mjs:126: crash: !!document.querySelector('.crash-card'),
+qa-challenge.mjs:132: await page.locator('.debrief-actions button', { hasText: /Fly again/ }).first().click()
+qa-challenge.mjs:135: console.log('after fly again', JSON.stringify({ paused: s.paused, ias: s.ias, onGround: s.onGround, step: s.task?.step, steps: s.task?.steps, debrief: await page.locator('.debrief-card').count() }))
+qa-challenge.mjs:147: debrief: !!document.querySelector('.debrief-card'),
+qa-challenge.mjs:148: eyebrow: document.querySelector('.debrief-card .eyebrow')?.textContent?.trim(),
+qa-challenge.mjs:149: title: document.querySelector('.debrief-card h2')?.textContent?.trim(),
+qa-challenge.mjs:150: result: document.querySelector('.debrief-result')?.textContent?.trim(),
+qa-challenge.mjs:151: pass: document.querySelector('.debrief-result')?.classList.contains('is-pass'),
+qa-challenge.mjs:152: starsOn: document.querySelectorAll('.debrief-stars .star-on').length,
+qa-challenge.mjs:153: grade: document.querySelector('.debrief-grade')?.innerText?.replace(/\n+/g, ' ').trim(),
+qa-challenge.mjs:154: stats: [...document.querySelectorAll('.debrief-stats > div')].map((d) => d.innerText.replace(/\n+/g, '=')),
+qa-challenge.mjs:155: stepsDone: document.querySelectorAll('.debrief-step.done').length,
+qa-challenge.mjs:156: stepsTotal: document.querySelectorAll('.debrief-step').length,
+qa-challenge.mjs:157: buttons: [...document.querySelectorAll('.debrief-actions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()),
+qa-challenge.mjs:158: crash: !!document.querySelector('.crash-card'),
+qa-challenge.mjs:165: const back = page.locator('.debrief-actions button', { hasText: /Back to planner/ })
+qa-challenge.mjs:167: await back.first().click()
+qa-challenge.mjs:170: const cards = [...document.querySelectorAll('.task-card')]
+qa-challenge.mjs:172: return c ? { text: c.innerText.replace(/\n+/g, ' | ').slice(0, 260), rec: c.querySelector('.task-rec')?.innerText?.replace(/\s+/g, ' ').trim(), active: c.classList.contains('is-active') } : null
+qa-e2e.mjs:49: for (const cell of document.querySelectorAll('.hud-strip > div')) {
+qa-e2e.mjs:50: const k = cell.querySelector('span')?.textContent?.trim() ?? '?'
+qa-e2e.mjs:51: const v = cell.querySelector('b')?.textContent?.trim() ?? ''
+qa-e2e.mjs:54: const thr = document.querySelector('.touch-thr-val')?.textContent ?? null
+qa-e2e.mjs:55: const toasts = [...document.querySelectorAll('.toast')].map((t) => t.textContent.trim())
+qa-e2e.mjs:56: const warns = [...document.querySelectorAll('.warn-pill')].map((t) => t.textContent.trim())
+qa-e2e.mjs:57: const status = document.querySelector('.status-meta')?.textContent?.trim() ?? ''
+qa-e2e.mjs:65: await page.locator('.topbar-fly').click()
+qa-e2e.mjs:67: await page.locator('.topbar-fly').click()
+qa-e2e.mjs:68: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-e2e.mjs:87: log('HUD toggle H', { toasts: (await hud()).toasts, hudVisible: await page.locator('.hud-strip').count() })
+qa-e2e.mjs:94: log('pause visible', await page.locator('.pause-card').count())
+qa-e2e.mjs:96: await page.locator('.pause-link', { hasText: 'Controls guide' }).click()
+qa-e2e.mjs:99: await page.locator('.pause-link', { hasText: 'Settings' }).click()
+qa-e2e.mjs:102: await page.locator('.pause-resume').click()
+qa-e2e.mjs:104: log('resumed pause count', await page.locator('.pause-card').count())
+qa-e2e.mjs:107: const thrBox = await page.locator('.touch-thr-track').boundingBox()
+qa-e2e.mjs:108: await page.mouse.click(thrBox.x + thrBox.width / 2, thrBox.y + 3)
+qa-e2e.mjs:124: const stick = await page.locator('.touch-stick').boundingBox()
+qa-e2e.mjs:149: const gearBtn = page.locator('.touch-btn', { hasText: /GEAR/ }).first()
+qa-e2e.mjs:151: await gearBtn.click()
+qa-e2e.mjs:165: await page.locator('.pause-exit').click()
+qa-e2e.mjs:167: log('back to planner', { planner: await page.locator('.planner').count(), sim: await page.locator('.sim-root').count() })
+qa-landing.mjs:54: await page.locator('.topbar-fly').click()
+qa-landing.mjs:56: await page.locator('.topbar-fly').click()
+qa-landing.mjs:57: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-landing.mjs:64: await page.locator('.touch-btn', { hasText: /DN/ }).first().click()
+qa-landing.mjs:70: const stick = await page.locator('.touch-stick').boundingBox()
+qa-landing.mjs:135: const brakeBtn = page.locator('.touch-btn', { hasText: /BRAKE/ }).first()
+qa-landing.mjs:136: await brakeBtn.click()
+qa-landing.mjs:148: debrief: !!document.querySelector('.debrief-card'),
+qa-landing.mjs:149: result: document.querySelector('.debrief-result')?.textContent?.trim(),
+qa-landing.mjs:150: landing: document.querySelector('.debrief-landing')?.innerText?.replace(/\n+/g, ' | '),
+qa-landing.mjs:151: starsOn: document.querySelectorAll('.stars .is-on, .stars .on, .star.is-on').length,
+qa-landing.mjs:152: starsHtml: document.querySelector('.debrief-card .stars')?.innerHTML?.slice(0, 200),
+qa-landing.mjs:153: buttons: [...document.querySelectorAll('.debrief-actions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()),
+qa-landing.mjs:154: crash: !!document.querySelector('.crash-card'),
+qa-misc.mjs:62: await page.locator('.topbar-fly').click()
+qa-misc.mjs:64: await page.locator('.topbar-fly').click()
+qa-misc.mjs:65: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-misc.mjs:70: compact: document.querySelector('.sim-ui')?.classList.contains('is-compact'),
+qa-misc.mjs:71: systems: !!document.querySelector('.systems'),
+qa-misc.mjs:72: dockWidgets: document.querySelectorAll('.sim-dock .instrument').length,
+qa-misc.mjs:73: fuelGauge: !!document.querySelector('.sim-dock .fuel-gauge'),
+qa-misc.mjs:74: minimap: !!document.querySelector('.minimap-svg'),
+qa-misc.mjs:75: hudCells: document.querySelectorAll('.hud-strip > div').length,
+qa-misc.mjs:76: status: document.querySelector('.sim-status')?.innerText.replace(/\n+/g, ' | '),
+qa-misc.mjs:77: quickbar: [...document.querySelectorAll('.sim-quickbar .qbtn')].map((b) => b.title),
+qa-misc.mjs:84: let hud = await page.evaluate(() => document.querySelectorAll('.hud-strip').length)
+qa-misc.mjs:88: hud = await page.evaluate(() => document.querySelectorAll('.hud-strip').length)
+qa-misc.mjs:90: await page.locator('.sim-quickbar .qbtn[title^="Toggle HUD"]').click()
+qa-misc.mjs:92: hud = await page.evaluate(() => document.querySelectorAll('.hud-strip').length)
+qa-misc.mjs:94: await page.locator('.sim-quickbar .qbtn[title^="Toggle HUD"]').click()
+qa-misc.mjs:96: hud = await page.evaluate(() => document.querySelectorAll('.hud-strip').length)
+qa-misc.mjs:100: await page.locator('.sim-quickbar .qbtn[title^="Controls guide"]').click()
+qa-misc.mjs:103: pause: !!document.querySelector('.pause-card'),
+qa-misc.mjs:104: activeLink: document.querySelector('.pause-link.is-active')?.textContent?.trim(),
+qa-misc.mjs:105: guide: !!document.querySelector('.pause-content .control-guide, .pause-content .guide, .pause-content [class*="guide"]'),
+qa-misc.mjs:106: contentText: document.querySelector('.pause-content')?.innerText.replace(/\n+/g, ' | ').slice(0, 260),
+qa-misc.mjs:112: await page.locator('.pause-link', { hasText: 'Settings' }).click()
+qa-misc.mjs:115: settings: !!document.querySelector('.pause-content .settings-panel'),
+qa-misc.mjs:116: sliders: document.querySelectorAll('.pause-content .settings-panel input[type=range]').length,
+qa-misc.mjs:117: toggles: [...document.querySelectorAll('.pause-content .toggle-row')].map((b) => `${b.querySelector('.toggle-text span')?.textContent}:${b.getAttribute('aria-checked')}`),
+qa-misc.mjs:123: await page.locator('.pause-content .toggle-row', { hasText: 'Invert pitch' }).click()
+qa-misc.mjs:126: console.log('after invert pitch toggle -> localStorage.invertPitch =', stored.invertPitch, 'aria =', await page.locator('.pause-content .toggle-row', { hasText: 'Invert pitch' }).getAttribute('aria-checked'))
+qa-misc.mjs:129: await page.locator('.pause-content .slider-row', { hasText: 'Control sensitivity' }).locator('input[type=range]').fill('1.2')
+qa-misc.mjs:134: await page.locator('.pause-resume').click()
+qa-misc.mjs:148: await page.locator('.sim-quickbar .qbtn-pause').click()
+qa-misc.mjs:151: await page.locator('.pause-link', { hasText: 'Settings' }).click()
+qa-misc.mjs:153: await page.locator('.pause-content .toggle-row', { hasText: 'Invert pitch' }).click()
+qa-misc.mjs:155: await page.locator('.pause-resume').click()
+qa-misc.mjs:183: crashCard: !!document.querySelector('.crash-card'),
+qa-misc.mjs:184: eyebrow: document.querySelector('.crash-card .eyebrow')?.textContent?.trim(),
+qa-misc.mjs:185: title: document.querySelector('.crash-card h2')?.textContent?.trim(),
+qa-misc.mjs:186: reason: document.querySelector('.crash-card .crash-reason')?.textContent?.trim(),
+qa-misc.mjs:187: sub: document.querySelector('.crash-card .crash-sub')?.textContent?.trim(),
+qa-misc.mjs:188: buttons: [...document.querySelectorAll('.crash-card .debrief-actions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()),
+qa-misc.mjs:189: landingCard: !!document.querySelector('.landing-card'),
+qa-misc.mjs:197: await page.locator('.crash-card .debrief-actions button').first().click()
+qa-misc.mjs:200: crashCard: !!document.querySelector('.crash-card'),
+qa-misc.mjs:201: landingCard: !!document.querySelector('.landing-card'),
+qa-misc.mjs:207: toast: [...document.querySelectorAll('.toast')].map((t) => t.textContent.trim()),
+qa-misc.mjs:225: landingCard: !!document.querySelector('.landing-card'),
+qa-misc.mjs:226: cardText: document.querySelector('.landing-card')?.innerText.replace(/\n+/g, ' | '),
+qa-misc.mjs:227: toasts: [...document.querySelectorAll('.toast')].map((t) => t.textContent.replace(/\s+/g, ' ').trim()),
+qa-misc.mjs:236: landingCard: !!document.querySelector('.landing-card'),
+qa-misc.mjs:247: const pausedOk = await page.evaluate(() => !!document.querySelector('.pause-card'))
+qa-misc.mjs:248: await page.locator('.pause-exit').click()
+qa-misc.mjs:251: heading: document.querySelector('h1')?.textContent?.trim(),
+qa-misc.mjs:252: hasPlanner: !!document.querySelector('.planner-layout'),
+qa-misc.mjs:253: simGone: !document.querySelector('.sim-root'),
+qa-mission.mjs:68: await page.locator('.topbar-fly').click()
+qa-mission.mjs:70: await page.locator('.topbar-fly').click()
+qa-mission.mjs:71: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-mission.mjs:76: const hudTitle = await page.evaluate(() => document.querySelector('.task-hud-head strong')?.textContent?.trim())
+qa-mission.mjs:98: text: document.querySelector('.task-hud-wp')?.textContent?.replace(/\s+/g, ' ').trim() ?? null,
+qa-mission.mjs:99: arrow: !!document.querySelector('.task-hud .wp-arrow, .task-hud svg'),
+qa-mission.mjs:100: minimap: !!document.querySelector('.minimap-svg'),
+qa-mission.mjs:132: debrief: !!document.querySelector('.debrief-card'),
+qa-mission.mjs:133: result: document.querySelector('.debrief-result')?.textContent?.trim(),
+qa-mission.mjs:134: resultPass: document.querySelector('.debrief-result')?.classList.contains('is-pass'),
+qa-mission.mjs:135: starsOn: document.querySelectorAll('.debrief-stars .star-on').length,
+qa-mission.mjs:136: runway: [...document.querySelectorAll('.debrief-stats > div')].find((d) => d.querySelector('span')?.textContent === 'Runway')?.querySelector('b')?.textContent,
+qa-mission.mjs:137: buttons: [...document.querySelectorAll('.debrief-actions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()),
+qa-mission.mjs:142: await page.locator('.debrief-actions button', { hasText: /Fly again/ }).first().click()
+qa-mission.mjs:145: overlays = await page.evaluate(() => ({ debrief: !!document.querySelector('.debrief-card'), crash: !!document.querySelector('.crash-card') }))
+qa-mission.mjs:164: debrief: !!document.querySelector('.debrief-card'),
+qa-mission.mjs:165: eyebrow: document.querySelector('.debrief-card .eyebrow')?.textContent?.trim(),
+qa-mission.mjs:166: title: document.querySelector('.debrief-card h2')?.textContent?.trim(),
+qa-mission.mjs:167: result: document.querySelector('.debrief-result')?.textContent?.trim(),
+qa-mission.mjs:168: resultPass: document.querySelector('.debrief-result')?.classList.contains('is-pass'),
+qa-mission.mjs:169: starsOn: document.querySelectorAll('.debrief-stars .star-on').length,
+qa-mission.mjs:170: grade: document.querySelector('.debrief-grade .grade-badge, .debrief-grade > div:first-child')?.textContent?.trim(),
+qa-mission.mjs:171: score: document.querySelector('.debrief-grade strong')?.textContent?.replace(/\s+/g, ' ').trim(),
+qa-mission.mjs:172: stats: document.querySelector('.debrief-stats')?.innerText?.replace(/\n+/g, ' | '),
+qa-mission.mjs:173: stepsDone: document.querySelectorAll('.debrief-step.done').length,
+qa-mission.mjs:174: stepsTotal: document.querySelectorAll('.debrief-step').length,
+qa-mission.mjs:175: buttons: [...document.querySelectorAll('.debrief-actions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()),
+qa-mission.mjs:176: crash: !!document.querySelector('.crash-card'),
+qa-mission.mjs:185: const back = page.locator('.debrief-actions button', { hasText: /Back to planner/ })
+qa-mission.mjs:187: await back.first().click()
+qa-mission.mjs:191: const cards = [...document.querySelectorAll('.task-card')]
+qa-mission.mjs:193: return c ? { text: c.innerText.replace(/\n+/g, ' | '), rec: c.querySelector('.task-rec')?.innerText?.replace(/\s+/g, ' ').trim(), recStarsOn: c.querySelectorAll('.task-rec .star-on').length, active: c.classList.contains('is-active') } : null
+qa-responsive.mjs:62: await page.locator('.nav-link').nth(2).click()
+qa-responsive.mjs:69: await page.locator('.topbar-fly').click()
+qa-responsive.mjs:74: const el = document.querySelector(sel)
+qa-responsive.mjs:80: const el = document.querySelector(sel)
+qa-responsive.mjs:87: compact: !!document.querySelector('.sim-ui.is-compact'),
+qa-responsive.mjs:88: error: !!document.querySelector('.sim-error-root'),
+qa-responsive.mjs:100: const d = document.querySelector('.sim-dock')
+qa-smoke.mjs:35: const hasCanvas = await page.locator('.hero-canvas canvas, .hero-stage canvas').count()
+qa-smoke.mjs:38: const c = document.querySelector('.hero-stage canvas')
+qa-touch.mjs:29: await page.locator('.topbar-fly').click()
+qa-touch.mjs:31: const fly2 = page.locator('.topbar-fly')
+qa-touch.mjs:32: if (await fly2.count()) await fly2.click()
+qa-touch.mjs:33: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-touch.mjs:51: const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), display: cs.display, vis: cs.visibility } }
+qa-touch.mjs:55: compact: document.querySelector('.sim-ui')?.classList.contains('is-compact'),
+qa-touch.mjs:70: let knob = await page.evaluate(() => { const k = document.querySelector('.stick-knob'); return { transform: k?.style.transform, active: document.querySelector('.touch-stick')?.classList.contains('is-active') } })
+qa-touch.mjs:76: knob = await page.evaluate(() => document.querySelector('.stick-knob')?.style.transform)
+qa-touch.mjs:80: const yawBtn = center(await page.locator('.touch-round').last().boundingBox())
+qa-touch.mjs:84: console.log('yaw right held -> yaw', +axes.yaw.toFixed(2), 'active:', await page.evaluate(() => document.querySelector('.touch-round.is-active')?.getAttribute('aria-label')))
+qa-touch.mjs:98: const thr = await page.evaluate(() => { const s = window.__skyforgeSim.getSnapshot(); return { throttle: +s.throttle.toFixed(2), label: document.querySelector('.touch-thr-val')?.textContent } })
+qa-touch.mjs:104: return { gear: +s.gear.toFixed(2), flapIndex: s.flapIndex, brakeOn: s.brakeOn, cam: document.querySelector('.sim-status .status-meta span')?.textContent?.trim(), btns: [...document.querySelectorAll('.touch-btn')].map((b) => b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('is-on') ? '*' : '')) }
+qa-touch.mjs:108: const loc = page.locator('.touch-btn', { hasText: re }).first()
+qa-touch.mjs:118: console.log('button attrs', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.touch-btn')].map((b) => `${b.textContent.replace(/\s+/g, ' ').trim()}:${b.disabled ? 'disabled' : 'enabled'}:${getComputedStyle(b).opacity}`))))
+qa-touch.mjs:128: await page.locator('.sim-quickbar .qbtn-pause').click()
+qa-touch.mjs:132: const c = document.querySelector('.pause-card')?.getBoundingClientRect()
+qa-touch.mjs:133: const touchLayer = document.querySelector('.touch-layer')
+qa-touch.mjs:134: return { pauseCard: !!c, rect: c ? { x: Math.round(c.x), y: Math.round(c.y), w: Math.round(c.width), h: Math.round(c.height) } : null, touchDisplay: touchLayer ? getComputedStyle(touchLayer).display : null, overflowY: document.querySelector('.pause-card') ? getComputedStyle(document.querySelector('.pause-card')).overflowY : null }
+qa-touch.mjs:137: await page.locator('.pause-resume').click()
+qa-touch.mjs:145: const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } }
+qa-touch.mjs:148: return { compact: document.querySelector('.sim-ui')?.classList.contains('is-compact'), dock, stick, thr, cluster, hud, status, quick, touchLayer: r('.touch-layer'), overlaps: { dockStick: overlap(dock, stick), dockThr: overlap(dock, thr), dockCluster: overlap(dock, cluster), hudStatus: overlap(hud, status), hudQuick: overlap(hud, quick), dockHud: overlap(dock, hud) }, docW: document.documentElement.scrollWidth, winW: innerWidth, winH: innerHeight }
+qa-touch.mjs:151: console.log('portrait buttons', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('.touch-btn')].map((b) => `${b.textContent.replace(/\s+/g, ' ').trim()}:${b.disabled ? 'disabled' : 'enabled'}`))))
+qa-touch.mjs:161: compact: document.querySelector('.sim-ui')?.classList.contains('is-compact'),
+qa-touch.mjs:162: touch: !!document.querySelector('.touch-layer'),
+qa-touch.mjs:163: dock: (() => { const b = document.querySelector('.sim-dock')?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null })(),
+qa-touch.mjs:164: stick: (() => { const b = document.querySelector('.touch-stick')?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null })(),
+qa-touch.mjs:178: compact: document.querySelector('.sim-ui')?.classList.contains('is-compact'),
+qa-touch.mjs:179: dock: (() => { const b = document.querySelector('.sim-dock')?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null })(),
+qa-touch.mjs:180: stick: (() => { const b = document.querySelector('.touch-stick')?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null })(),
+qa-touch.mjs:181: thr: (() => { const b = document.querySelector('.touch-throttle')?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null })(),
+qa-touch.mjs:182: cluster: (() => { const b = document.querySelector('.touch-cluster')?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) } : null })(),
+qa-tour.mjs:46: await page.getByRole('button', { name: 'Hangar', exact: true }).click()
+qa-tour.mjs:50: const hangarItems = await page.locator('.hangar-item').allTextContents()
+qa-tour.mjs:54: await page.locator('.hangar-item').nth(idx).click()
+qa-tour.mjs:60: await page.getByRole('button', { name: 'Flight planner', exact: true }).click()
+qa-tour.mjs:66: await page.locator('.topbar-gear').click()
+qa-tour.mjs:69: const closeBtn = page.locator('.modal-head .icon-btn, .settings-modal .icon-btn').first()
+qa-tour.mjs:70: if (await closeBtn.count()) await closeBtn.click()
+qa-tour.mjs:74: await page.locator('.topbar-fly').click()
+qa-tour.mjs:78: const c = document.querySelector('.sim-canvas')
+qa-tour.mjs:81: err: !!document.querySelector('.sim-error-root'),
+qa-tour.mjs:82: status: document.querySelector('.status-main')?.textContent,
+qa-tour.mjs:83: dock: document.querySelectorAll('.sim-dock .instrument').length,
+qa-training-next.mjs:66: await page.locator('.topbar-fly').click()
+qa-training-next.mjs:68: await page.locator('.topbar-fly').click()
+qa-training-next.mjs:69: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-training-next.mjs:108: debrief: !!document.querySelector('.debrief-card'),
+qa-training-next.mjs:109: eyebrow: document.querySelector('.debrief-card .eyebrow')?.textContent?.trim(),
+qa-training-next.mjs:110: title: document.querySelector('.debrief-card h2')?.textContent?.trim(),
+qa-training-next.mjs:111: result: document.querySelector('.debrief-result')?.textContent?.trim(),
+qa-training-next.mjs:112: pass: document.querySelector('.debrief-result')?.classList.contains('is-pass'),
+qa-training-next.mjs:113: starsOn: document.querySelectorAll('.debrief-stars .star-on').length,
+qa-training-next.mjs:114: buttons: [...document.querySelectorAll('.debrief-actions button')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()),
+qa-training-next.mjs:115: taskNext: document.querySelector('.task-next')?.textContent?.trim() ?? null,
+qa-training-next.mjs:121: await page.locator('.debrief-actions button', { hasText: /Next lesson/ }).first().click()
+qa-training-next.mjs:122: await page.waitForSelector('.sim-ui', { timeout: 20000 })
+qa-training-next.mjs:126: title: document.querySelector('.task-hud-head strong')?.textContent?.trim(),
+qa-training-next.mjs:127: steps: [...document.querySelectorAll('.task-steps li')].map((l) => l.textContent.replace(/\s+/g, ' ').trim()),
+qa-training-next.mjs:128: status: document.querySelector('.sim-status')?.innerText.replace(/\n+/g, ' | '),
+qa-visuals.mjs:41: await page.locator('.topbar-fly').click()
+qa-visuals.mjs:43: await page.locator('.topbar-fly').click()
+qa-visuals.mjs:44: await page.waitForSelector('.sim-ui', { timeout: 20000 })
