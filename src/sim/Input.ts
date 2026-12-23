@@ -12,6 +12,11 @@ export type SimAction =
   | 'help'
   | 'reset'
   | 'brake'
+  | 'apMaster'
+  | 'apLateral'
+  | 'apVertical'
+  | 'apHeadingLeft'
+  | 'apHeadingRight'
 
 export interface InputCallbacks {
   onAction(action: SimAction): void
@@ -192,6 +197,9 @@ export class InputManager {
       case 'KeyB':
         this.callbacks.onAction('airbrake')
         break
+      case 'KeyX':
+        this.callbacks.onAction('brake')
+        break
       case 'KeyC':
         this.callbacks.onAction('camera')
         break
@@ -208,6 +216,21 @@ export class InputManager {
         break
       case 'KeyR':
         this.callbacks.onAction('reset')
+        break
+      case 'KeyZ':
+        this.callbacks.onAction('apMaster')
+        break
+      case 'KeyT':
+        this.callbacks.onAction('apLateral')
+        break
+      case 'KeyY':
+        this.callbacks.onAction('apVertical')
+        break
+      case 'BracketLeft':
+        this.callbacks.onAction('apHeadingLeft')
+        break
+      case 'BracketRight':
+        this.callbacks.onAction('apHeadingRight')
         break
     }
   }
@@ -245,7 +268,6 @@ export class InputManager {
     let p = 0
     let r = 0
     let y = 0
-    let airbrakeHeld = false
 
     if (enabled) {
       // W pushes (nose down), S pulls (nose up) — stick convention
@@ -260,7 +282,6 @@ export class InputManager {
       if (keys.has('ArrowRight')) r += 1
       if (keys.has('KeyQ')) y -= 1
       if (keys.has('KeyE')) y += 1
-      if (keys.has('KeyB')) airbrakeHeld = true
 
       if (keys.has('ShiftLeft') || keys.has('ShiftRight')) {
         this.throttle = Math.min(1, this.throttle + dt * 0.5)
@@ -286,7 +307,8 @@ export class InputManager {
       if (pad && enabled) {
         const dead = (v: number) => (Math.abs(v) < 0.08 ? 0 : (v - Math.sign(v) * 0.08) / 0.92)
         gpRoll += dead(pad.axes[0] ?? 0)
-        gpPitch += -dead(pad.axes[1] ?? 0) * -1 // axis -1 = pushed forward = nose down
+        // Pulling the stick back (axis 1 = +1) is nose-up, matching S on the keyboard.
+        gpPitch += dead(pad.axes[1] ?? 0)
         gpYaw += dead(pad.axes[2] ?? 0)
         // Some pads expose the right stick or triggers; triggers increase/decrease throttle
         const rt = pad.buttons[7]?.value ?? 0
@@ -325,8 +347,8 @@ export class InputManager {
     this.yaw = move(this.yaw, this.targetYaw)
     this.throttle = Math.max(0, Math.min(1, this.throttle + gpThrottleDelta * dt))
     this.brake = this.brake || gpBrake
-    this.airbrake = Math.max(0, Math.min(1, gpAirbrakeTarget(airbrakeHeld, this.brake)))
-    void gpThrottleDelta
+    // Speedbrake is a latched toggle handled in the simulator (B key / pad button).
+    this.airbrake = 0
   }
 
   /** Axis values after inversion, ready for the flight model. */
@@ -351,13 +373,6 @@ export class InputManager {
   get gamepadConnected() {
     return this.hasGamepad
   }
-}
-
-function gpAirbrakeTarget(held: boolean, brake: boolean) {
-  // B is a toggle in the simulator; the held value is unused but reserved
-  void held
-  void brake
-  return 0
 }
 
 export function makeEnvironment(wind: { x: number; y: number; z: number }): Pick<FlightEnvironment, 'wind'> {

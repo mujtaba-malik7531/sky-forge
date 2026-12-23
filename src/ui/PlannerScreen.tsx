@@ -1,8 +1,8 @@
 import { AIRCRAFT, type AircraftId } from '../data/aircraft'
-import { AIRPORTS, type AirportId } from '../data/airports'
+import { AIRPORTS, AIRPORT_DATA_NOTE, FEATURED_AIRPORTS, searchAirports, type AirportId } from '../data/airports'
 import { TIME_PRESETS, WEATHER, type WeatherId } from '../data/weather'
 import { TASKS, type FlightMode, type FlightTask } from '../sim/tasks'
-import type { QualityLevel } from '../world/World'
+import { QUALITY_ORDER, QUALITY_PRESETS, type QualityLevel } from '../world/World'
 import { formatHour, planFromTask, type FlightPlan } from './plan'
 import { RunwayDiagram } from './RunwayDiagram'
 import type { TaskRecord } from './Records'
@@ -28,7 +28,7 @@ import {
   IconEye,
   IconThermo,
 } from './Icons'
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 
 interface Props {
   plan: FlightPlan
@@ -86,6 +86,9 @@ export function PlannerScreen({ plan, records, quality, onChange, onChangeQualit
   const activeMode = MODE_META.find((m) => m.id === plan.mode) ?? MODE_META[0]
   const canLaunch = plan.mode === 'free' || !!task
   const localTimeNote = TIME_PRESETS.find((t) => Math.abs(t.hour - plan.hour) < 0.05)
+  const [airportQuery, setAirportQuery] = useState('')
+  const [showAllAirports, setShowAllAirports] = useState(false)
+  const airportResults = airportQuery.trim() ? searchAirports(airportQuery) : showAllAirports ? AIRPORTS : FEATURED_AIRPORTS
 
   const manual = (patch: Partial<FlightPlan>) => onChange({ ...patch, mode: 'free', taskId: null })
 
@@ -192,8 +195,28 @@ export function PlannerScreen({ plan, records, quality, onChange, onChangeQualit
                 <p>You will start on the primary runway threshold, lined up and ready for power.</p>
               </div>
             </div>
+            <div className="airport-search">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="M16 16l4.5 4.5" />
+              </svg>
+              <input
+                type="search"
+                value={airportQuery}
+                onChange={(e) => setAirportQuery(e.target.value)}
+                placeholder={`Search ${AIRPORTS.length} airfields by ICAO, IATA, city or country`}
+                aria-label="Search airports"
+                autoComplete="off"
+                spellCheck={false}
+              />
+              {airportQuery && (
+                <button type="button" className="airport-search-clear" onClick={() => setAirportQuery('')}>
+                  Clear
+                </button>
+              )}
+            </div>
             <div className="pick-airports">
-              {AIRPORTS.map((a) => {
+              {airportResults.map((a) => {
                 const active = a.id === plan.airportId
                 return (
                   <button
@@ -213,14 +236,25 @@ export function PlannerScreen({ plan, records, quality, onChange, onChangeQualit
                     </span>
                     <span className="airport-pick-name">{a.name}</span>
                     <span className="airport-pick-meta">
-                      Runway {a.runways[0].designator[0]}/{a.runways[0].designator[1]} · {Math.round(a.runways[0].length)} m ·{' '}
-                      {a.elevation} ft
+                      {a.runways.length} runway{a.runways.length === 1 ? '' : 's'} · longest {a.runways[0].designator[0]}/
+                      {a.runways[0].designator[1]} {Math.round(a.runways[0].length)} m · {a.elevation} m
                     </span>
                     {active && <span className="pick-ribbon">Departure</span>}
                   </button>
                 )
               })}
             </div>
+            {airportQuery.trim() && airportResults.length === 0 && (
+              <p className="airport-empty">No airfield matches &ldquo;{airportQuery.trim()}&rdquo;. Try an ICAO code, city or country.</p>
+            )}
+            {!airportQuery.trim() && (
+              <button type="button" className="airport-more" onClick={() => setShowAllAirports((v) => !v)}>
+                {showAllAirports ? 'Show featured airfields only' : `Show all ${AIRPORTS.length} airfields`}
+              </button>
+            )}
+            <p className="data-note">
+              <strong>Data:</strong> {AIRPORT_DATA_NOTE}
+            </p>
           </section>
 
           {/* 03 Weather & time */}
@@ -481,7 +515,7 @@ export function PlannerScreen({ plan, records, quality, onChange, onChangeQualit
           </div>
           <div className="launch-quality" role="radiogroup" aria-label="Graphics quality">
             <span className="launch-q-label">Graphics</span>
-            {(['low', 'medium', 'high'] as QualityLevel[]).map((q) => (
+            {QUALITY_ORDER.map((q) => (
               <button
                 key={q}
                 type="button"
@@ -489,8 +523,9 @@ export function PlannerScreen({ plan, records, quality, onChange, onChangeQualit
                 aria-checked={quality === q}
                 className={quality === q ? 'is-active' : ''}
                 onClick={() => onChangeQuality(q)}
+                title={QUALITY_PRESETS[q].description}
               >
-                {q === 'low' ? 'Low' : q === 'medium' ? 'Medium' : 'High'}
+                {QUALITY_PRESETS[q].label}
               </button>
             ))}
           </div>

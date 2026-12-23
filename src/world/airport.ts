@@ -18,11 +18,13 @@ import {
   SRGBColorSpace,
   SphereGeometry,
   Vector3,
+  type Object3D,
 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { AirportRunway, AirportSpec } from '../data/airports'
 import type { Terrain } from './terrain'
 import { mulberry32 } from './noise'
+import { mergeStaticMeshes } from './merge'
 
 export interface RunwayInfo {
   center: Vector3
@@ -39,7 +41,7 @@ export interface AirportBuild {
   /** aircraft spawn on the runway threshold (above the surface by gearHeight) */
   spawn: Vector3
   heading: number
-  update(hour: number, time: number, windFromDeg: number, windSpeed: number): void
+  update(hour: number, time: number, windFromDeg: number, windSpeed: number, sunElevation?: number): void
   dispose(): void
 }
 
@@ -111,6 +113,8 @@ export function buildAirport(scene: Group | null, airport: AirportSpec, _terrain
   const SURF = elev + 0.2
 
   const asphaltTex = makeAsphaltTexture(airport.seed)
+  /** Every texture created in this build (clones included) is released in dispose(). */
+  const ownedTextures: CanvasTexture[] = [asphaltTex]
   const concreteMat = new MeshStandardMaterial({ color: '#85837d', roughness: 0.95, metalness: 0.0 })
   const whiteMat = new MeshStandardMaterial({ color: '#ecece6', roughness: 0.72, metalness: 0.02 })
   const yellowMat = new MeshStandardMaterial({ color: '#dcb03c', roughness: 0.75, metalness: 0.02 })
@@ -148,6 +152,7 @@ export function buildAirport(scene: Group | null, airport: AirportSpec, _terrain
 
     // Surface
     const tex = asphaltTex.clone()
+    ownedTextures.push(tex)
     tex.needsUpdate = true
     tex.repeat.set(W / 22, len / 40)
     const surfMat = new MeshStandardMaterial({ map: tex, color: '#a4a8ad', roughness: 0.92, metalness: 0.02 })
@@ -239,6 +244,7 @@ export function buildAirport(scene: Group | null, airport: AirportSpec, _terrain
     for (const [idx, end] of ([0, 1] as const).entries()) {
       const text = rw.designator[end]
       const texN = makeNumberTexture(text)
+    ownedTextures.push(texN)
       const g = new PlaneGeometry(21, 27)
       g.rotateX(-Math.PI / 2)
       if (idx === 1) g.rotateY(Math.PI)
@@ -392,13 +398,11 @@ export function buildAirport(scene: Group | null, airport: AirportSpec, _terrain
   // Hangars along the apron
   const hangarZs = [-apronLen * 0.15 - apronLen / 2 - 70, -apronLen * 0.15 - apronLen / 2 - 190]
   const hangarX = side * (hw + 47 + 95)
+  const hangarShellMat = new MeshStandardMaterial({ color: '#aeb2b6', roughness: 0.55, metalness: 0.35, side: DoubleSide })
   for (const hz of hangarZs) {
     const radius = 24
     const width = 58
-    const shell = new Mesh(
-      new CylinderGeometry(radius, radius, width, 20, 1, false, 0, Math.PI),
-      new MeshStandardMaterial({ color: '#aeb2b6', roughness: 0.55, metalness: 0.35, side: DoubleSide }),
-    )
+    const shell = new Mesh(new CylinderGeometry(radius, radius, width, 20, 1, false, 0, Math.PI), hangarShellMat)
     shell.rotation.z = Math.PI / 2
     shell.rotation.y = Math.PI / 2
     shell.position.set(hangarX, elev, hz)
@@ -413,8 +417,9 @@ export function buildAirport(scene: Group | null, airport: AirportSpec, _terrain
   }
 
   // Fuel farm
+  const tankMat = new MeshStandardMaterial({ color: '#d5d7d8', roughness: 0.45, metalness: 0.5 })
   for (let i = 0; i < 3; i++) {
-    const tank = new Mesh(new CylinderGeometry(7, 7, 9, 18), new MeshStandardMaterial({ color: '#d5d7d8', roughness: 0.45, metalness: 0.5 }))
+    const tank = new Mesh(new CylinderGeometry(7, 7, 9, 18), tankMat)
     tank.position.set(termX + side * 32, elev + 4.5, towerZ + 40 + i * 18)
     buildings.add(tank)
   }
@@ -530,21 +535,33 @@ export function buildAirport(scene: Group | null, airport: AirportSpec, _terrain
   /* ------------------------------------------------------------------ */
   /* Spawn point                                                         */
   /* ------------------------------------------------------------------ */
+  // Collapse every static, non-animated airport mesh that shares a material
+  // into one draw call (buildings, mullions, apron, taxiways, runway bases...).
+  mergeStaticMeshes(group, new Set<Object3D>([nightLights, windsock, beacon]))
+
   const spawnLocalZ = len / 2 - 72
   const spawn = new Vector3(-spawnLocalZ * Math.sin(headingRad), SURF, spawnLocalZ * Math.cos(headingRad))
 
   if (scene) scene.add(group)
 
-  const update = (hour: number, time: number, windFromDeg: number, windSpeed: number) => {
-    const night = hour < 6.05 || hour > 18.3
-    const twilight = (hour > 5.4 && hour < 6.4) || (hour > 17.9 && hour < 18.8)
-    lights.visible = night || twilight
-    lightMat.opacity = night ? 1 : 0.55
+  const update = (hour: number, time: number, windFromDeg: number, windSpeed: number, sunElevation?: number) => {
+    // Night factor from the actual sun elevation when available (so lights follow
+    // the simulated sky, not a fixed clock), with an hour fallback for direct callers.
+    let nightF: number
+    if (sunElevation !== undefined) {
+      nightF = sunElevation >= 0.16 ? 0 : sunElevation <= -0.08 ? 1 : (0.16 - sunElevation) / 0.24
+    } else {
+      const night = hour < 6.05 || hour > 18.3
+      const twilight = (hour > 5.4 && hour < 6.4) || (hour > 17.9 && hour < 18.8)
+      nightF = night ? 1 : twilight ? 0.55 : 0
+    }
+    lights.visible = nightF > 0.02
+    lightMat.opacity = 0.55 + 0.45 * nightF
     nightLights.visible = lights.visible
-    const glow = night ? 1.5 : twilight ? 0.8 : 0.03
+    const glow = 0.03 + 1.47 * nightF
     for (const m of glassMats) m.emissiveIntensity = glow
-    beaconA.visible = night && Math.sin(time * 2.2) > 0.2
-    beacon.material instanceof MeshBasicMaterial && (beacon.material.color.set(night && Math.sin(time * 3.4) > 0 ? '#ff3b2a' : '#5a1410'))
+    beaconA.visible = nightF > 0.6 && Math.sin(time * 2.2) > 0.2
+    beacon.material instanceof MeshBasicMaterial && (beacon.material.color.set(nightF > 0.6 && Math.sin(time * 3.4) > 0 ? '#ff3b2a' : '#5a1410'))
     // Windsock points downwind. Local heading: wind coming from bearing B blows toward B+180.
     const dirRad = ((windFromDeg + 180 - primary.heading) * Math.PI) / 180
     sockPivot.rotation.y = dirRad
@@ -560,7 +577,7 @@ export function buildAirport(scene: Group | null, airport: AirportSpec, _terrain
       if (Array.isArray(mat)) mat.forEach((m) => m.dispose())
       else mat?.dispose()
     })
-    asphaltTex.dispose()
+    for (const tex of ownedTextures) tex.dispose()
   }
 
   return {

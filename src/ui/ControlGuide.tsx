@@ -8,6 +8,7 @@ const KEY_ROWS: { keys: string[]; action: string }[] = [
   { keys: ['Shift'], action: 'Increase throttle' },
   { keys: ['Ctrl'], action: 'Decrease throttle' },
   { keys: ['Space'], action: 'Wheel brakes (hold)' },
+  { keys: ['X'], action: 'Parking brake latch' },
   { keys: ['G'], action: 'Landing gear up / down' },
   { keys: ['F'], action: 'Flaps down one notch' },
   { keys: ['V'], action: 'Flaps up one notch' },

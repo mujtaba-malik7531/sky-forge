@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AIRCRAFT, getAircraft, type AircraftId } from '../data/aircraft'
-import { AIRPORTS, type AirportId } from '../data/airports'
+import { AIRPORTS, FEATURED_AIRPORTS, type AirportId } from '../data/airports'
 import { WEATHER } from '../data/weather'
 import { TASKS } from '../sim/tasks'
 import type { FlightPlan } from './plan'
@@ -153,7 +153,7 @@ export function HomeScreen({ aircraftId, airportId, onSelectAircraft, onHangar, 
 
   const spec = getAircraft(aircraftId)
   const PlaneArt = PLANE_ICON[spec.id]
-  const field = AIRPORTS.find((a) => a.id === fieldId) ?? AIRPORTS[0]
+  const field = FEATURED_AIRPORTS.find((a) => a.id === fieldId) ?? FEATURED_AIRPORTS[0]
   const fieldLongest = Math.max(...field.runways.map((r) => r.length))
   const totalTasks = TASKS.length
 
@@ -538,7 +538,7 @@ export function HomeScreen({ aircraftId, airportId, onSelectAircraft, onHangar, 
             </figure>
 
             <div className="fields-index" role="group" aria-label="Choose an airfield" data-reveal data-reveal-delay="100">
-              {AIRPORTS.map((a, i) => {
+              {FEATURED_AIRPORTS.map((a, i) => {
                 const active = a.id === field.id
                 const rw = a.runways[0]
                 return (
@@ -577,7 +577,9 @@ export function HomeScreen({ aircraftId, airportId, onSelectAircraft, onHangar, 
                   </p>
                   <h3>{field.name}</h3>
                 </div>
-                <span className="field-detail-elev">Elevation {field.elevation.toLocaleString('en-US')} ft</span>
+                <span className="field-detail-elev">
+                  Elevation {field.elevation.toLocaleString('en-US')} m · {Math.round(field.elevation * 3.28084).toLocaleString('en-US')} ft
+                </span>
               </div>
               <p className="field-detail-copy">{field.longDescription}</p>
               <div className="field-detail-body">

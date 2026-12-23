@@ -11,67 +11,106 @@ export interface AudioFrame {
   overspeed: boolean
   afterburner: number
   gForce: number
+  /** True while the camera is inside the cockpit: interior mix, less wind. */
+  cockpit?: boolean
+  /** Landing gear is up while low and slow. */
+  gearWarning?: boolean
 }
 
 export interface AudioSettings {
   master: number
   engine: number
-  wind: number
+  environment: number
+  cockpit: number
+  effects: number
   warning: number
 }
 
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+
 /**
- * Fully synthesised soundscape built on the Web Audio API — no audio assets.
- * Bus layout: engine / wind+rain / cockpit ambience / warnings -> master -> limiter -> output.
+ * Fully synthesised soundscape built on the Web Audio API (no audio assets).
+ *
+ * Buses: engine / environment (wind + rain) / cockpit ambience / effects
+ * (gear, flaps, touchdown, UI) / warnings + chimes -> master -> limiter -> out.
+ *
+ * Engine layers are built once for the aircraft's engine type and controlled
+ * with AudioParam smoothing only, so there are no clicks or graph surgery while
+ * flying. Piston engines use a low-passed firing pulse + exhaust burble + prop
+ * wash rather than raw saw/square buzz; jets use fan rumble, low-passed core
+ * buzz, hiss, spool whine and (for the F-16) an afterburner layer.
  */
 export class AudioEngine {
   private ctx: AudioContext | null = null
   private started = false
   private spec: AircraftSpec
   private weather: WeatherPreset
+  private settings: AudioSettings
 
   private master!: GainNode
   private engineBus!: GainNode
-  private windBus!: GainNode
+  private envBus!: GainNode
+  private cockpitBus!: GainNode
+  private fxBus!: GainNode
   private warnBus!: GainNode
-  private ambBus!: GainNode
 
-  // engine graph
-  private engGain!: GainNode
-  private engFilter!: BiquadFilterNode
-  private oscA!: OscillatorNode
-  private oscB!: OscillatorNode
-  private oscWhine!: OscillatorNode
-  private whineGain!: GainNode
-  private oscWhine2!: OscillatorNode
-  private whine2Gain!: GainNode
-  private engNoiseGain!: GainNode
-  private engNoiseFilter!: BiquadFilterNode
-  private subOsc!: OscillatorNode
-  private subGain!: GainNode
-  private abGain!: GainNode
-  private abNoiseGain!: GainNode
-  private abNoiseFilter!: BiquadFilterNode
-  private lfo!: OscillatorNode
-  private lfoGain!: GainNode
+  private pinkBuffer!: AudioBuffer
+  private whiteBuffer!: AudioBuffer
 
-  // wind / rain
+  // piston layers
+  private pOut!: GainNode
+  private pMix!: GainNode
+  private pLow!: BiquadFilterNode
+  private pAM!: GainNode
+  private pOscFire!: OscillatorNode
+  private pOscRot!: OscillatorNode
+  private pBand!: BiquadFilterNode
+  private pNoiseGain!: GainNode
+  private pLfo!: OscillatorNode
+  private pLfoGain!: GainNode
+  private pHissBand!: BiquadFilterNode
+  private pHissGain!: GainNode
+
+  // jet layers
+  private jOut!: GainNode
+  private jCore!: OscillatorNode
+  private jCoreLow!: BiquadFilterNode
+  private jCoreGain!: GainNode
+  private jCoreAM!: GainNode
+  private jLfo!: OscillatorNode
+  private jLfoGain!: GainNode
+  private jRumbleLow!: BiquadFilterNode
+  private jRumbleGain!: GainNode
+  private jHissBand!: BiquadFilterNode
+  private jHissGain!: GainNode
+  private jWhine1!: OscillatorNode
+  private jWhine2!: OscillatorNode
+  private jWhine1Gain!: GainNode
+  private jWhine2Gain!: GainNode
+  private jSub!: OscillatorNode
+  private jSubGain!: GainNode
+  private jAbLow!: BiquadFilterNode
+  private jAbGain!: GainNode
+
+  // environment
+  private windBand!: BiquadFilterNode
   private windGain!: GainNode
-  private windFilter!: BiquadFilterNode
+  private windHiGain!: GainNode
   private rainGain!: GainNode
-  private rainFilter!: BiquadFilterNode
 
-  // ambience & warnings
-  private ambOsc!: OscillatorNode
-  private ambGain!: GainNode
-  private stallGain!: GainNode
-  private stallOsc!: OscillatorNode
-  private stallLfo!: OscillatorNode
-  private overGain!: GainNode
-  private overOsc!: OscillatorNode
+  // cockpit ambience
+  private cockpitFactor = 0.06
+  private ambNoiseGain!: GainNode
 
-  private settings: AudioSettings
-  private noiseBuffer: AudioBuffer | null = null
+  // warnings
+  private stallEnv!: GainNode
+  private overEnv!: GainNode
+  private gearEnv!: GainNode
+
+  // state
+  private engineLevel = 0
+  private prevEngineOn: boolean | null = null
+  private paused = false
 
   constructor(spec: AircraftSpec, weather: WeatherPreset, settings: AudioSettings) {
     this.spec = spec
@@ -85,15 +124,27 @@ export class AudioEngine {
 
   setSettings(settings: AudioSettings) {
     this.settings = settings
-    if (!this.ctx || !this.master) return
+    if (!this.ctx || !this.started) return
     const t = this.ctx.currentTime
-    this.master.gain.setTargetAtTime(settings.master, t, 0.08)
-    this.engineBus.gain.setTargetAtTime(settings.engine, t, 0.08)
-    this.windBus.gain.setTargetAtTime(settings.wind, t, 0.08)
-    this.warnBus.gain.setTargetAtTime(settings.warning, t, 0.08)
+    const set = (node: GainNode, value: number) => {
+      if (!node) return
+      node.gain.setTargetAtTime(this.paused && node === this.master ? 0 : value, t, 0.08)
+    }
+    set(this.master, settings.master)
+    set(this.engineBus, settings.engine)
+    set(this.envBus, settings.environment)
+    set(this.fxBus, settings.effects)
+    set(this.warnBus, settings.warning)
+    set(this.cockpitBus, settings.cockpit * this.cockpitFactor)
   }
 
-  /** Must be called from a user gesture (click / key press). */
+  setPaused(paused: boolean) {
+    this.paused = paused
+    if (!this.ctx || !this.master) return
+    this.master.gain.setTargetAtTime(paused ? 0 : this.settings.master, this.ctx.currentTime, 0.1)
+  }
+
+  /** Must be called from (or after) a user gesture; safe to call repeatedly. */
   async start() {
     if (this.started) {
       if (this.ctx && this.ctx.state === 'suspended') await this.ctx.resume().catch(() => undefined)
@@ -110,415 +161,527 @@ export class AudioEngine {
     const ctx = this.ctx
     this.started = true
 
-    // Noise source buffer (pink-ish)
-    const len = ctx.sampleRate * 3
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
-    const data = buf.getChannelData(0)
-    let b0 = 0
-    let b1 = 0
-    let b2 = 0
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1
-      b0 = 0.99765 * b0 + white * 0.099046
-      b1 = 0.963 * b1 + white * 0.2965164
-      b2 = 0.57 * b2 + white * 1.0526913
-      data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.22
+    /* ------------------------- Noise buffers ------------------------- */
+    const pinkLen = Math.floor(ctx.sampleRate * 3)
+    this.pinkBuffer = ctx.createBuffer(1, pinkLen, ctx.sampleRate)
+    {
+      const data = this.pinkBuffer.getChannelData(0)
+      let b0 = 0
+      let b1 = 0
+      let b2 = 0
+      for (let i = 0; i < pinkLen; i++) {
+        const white = Math.random() * 2 - 1
+        b0 = 0.99765 * b0 + white * 0.099046
+        b1 = 0.963 * b1 + white * 0.2965164
+        b2 = 0.57 * b2 + white * 1.0526913
+        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.22
+      }
     }
-    this.noiseBuffer = buf
+    const whiteLen = Math.floor(ctx.sampleRate * 2)
+    this.whiteBuffer = ctx.createBuffer(1, whiteLen, ctx.sampleRate)
+    {
+      const data = this.whiteBuffer.getChannelData(0)
+      for (let i = 0; i < whiteLen; i++) data[i] = Math.random() * 2 - 1
+    }
+    const noise = (buffer: AudioBuffer, offset = 0, rate = 1) => {
+      const src = ctx.createBufferSource()
+      src.buffer = buffer
+      src.loop = true
+      src.playbackRate.value = rate
+      const dur = buffer.duration
+      src.start(0, ((offset % dur) + dur) % dur)
+      return src
+    }
+    const gain = (value: number, dest?: AudioNode) => {
+      const g = ctx.createGain()
+      g.gain.value = value
+      if (dest) g.connect(dest)
+      return g
+    }
+    const filter = (type: BiquadFilterType, frequency: number, q = 0.7, dest?: AudioNode) => {
+      const f = ctx.createBiquadFilter()
+      f.type = type
+      f.frequency.value = frequency
+      f.Q.value = q
+      if (dest) f.connect(dest)
+      return f
+    }
+    const osc = (type: OscillatorType, frequency: number, dest?: AudioNode) => {
+      const o = ctx.createOscillator()
+      o.type = type
+      o.frequency.value = frequency
+      if (dest) o.connect(dest)
+      return o
+    }
 
-    const master = ctx.createGain()
-    master.gain.value = this.settings.master
+    /* ------------------------- Master chain ------------------------- */
+    const master = gain(1)
     const limiter = ctx.createDynamicsCompressor()
-    limiter.threshold.value = -10
-    limiter.knee.value = 12
-    limiter.ratio.value = 6
-    limiter.attack.value = 0.004
-    limiter.release.value = 0.2
+    limiter.threshold.value = -8
+    limiter.knee.value = 8
+    limiter.ratio.value = 12
+    limiter.attack.value = 0.003
+    limiter.release.value = 0.24
     master.connect(limiter)
     limiter.connect(ctx.destination)
     this.master = master
 
-    const makeBus = (v: number) => {
-      const g = ctx.createGain()
-      g.gain.value = v
-      g.connect(master)
-      return g
-    }
-    this.engineBus = makeBus(this.settings.engine)
-    this.windBus = makeBus(this.settings.wind)
-    this.warnBus = makeBus(this.settings.warning)
-    this.ambBus = makeBus(0.5)
+    this.engineBus = gain(this.settings.engine, master)
+    this.envBus = gain(this.settings.environment, master)
+    this.cockpitBus = gain(this.settings.cockpit * this.cockpitFactor, master)
+    this.fxBus = gain(this.settings.effects, master)
+    this.warnBus = gain(this.settings.warning, master)
 
-    const noise = (offset = 0) => {
-      const src = ctx.createBufferSource()
-      src.buffer = buf
-      src.loop = true
-      src.loopStart = 0
-      src.loopEnd = len / ctx.sampleRate
-      src.start(0, offset % (len / ctx.sampleRate))
-      return src
-    }
+    /* ------------------------- Piston engine ------------------------- */
+    this.pOut = gain(0, this.engineBus)
+    this.pLow = filter('lowpass', 320, 0.6)
+    this.pAM = gain(0.85)
+    this.pLow.connect(this.pAM)
+    this.pMix = gain(0.7, this.pLow)
 
-    const kind = this.spec.engineKind
+    this.pOscFire = osc('triangle', 24, gain(0.3, this.pMix))
+    this.pOscRot = osc('sine', 12, gain(0.45, this.pMix))
+    this.pOscFire.start()
+    this.pOscRot.start()
 
-    /* ------------------------- Engine core ------------------------- */
-    this.engFilter = ctx.createBiquadFilter()
-    this.engFilter.type = 'lowpass'
-    this.engFilter.frequency.value = 600
-    this.engFilter.Q.value = 0.8
-    this.engGain = ctx.createGain()
-    this.engGain.gain.value = 0
-    this.engFilter.connect(this.engGain)
-    this.engGain.connect(this.engineBus)
+    // Exhaust burble: band-passed pink noise with firing-rate amplitude wobble.
+    const pNoise = noise(this.pinkBuffer, 0.35, 0.8)
+    this.pBand = filter('bandpass', 90, 0.75)
+    this.pNoiseGain = gain(0.6)
+    pNoise.connect(this.pBand)
+    this.pBand.connect(this.pNoiseGain)
+    this.pNoiseGain.connect(this.pAM)
+    this.pAM.connect(this.pOut)
 
-    this.oscA = ctx.createOscillator()
-    this.oscB = ctx.createOscillator()
-    this.oscA.type = kind === 'piston' ? 'sawtooth' : 'sawtooth'
-    this.oscB.type = kind === 'piston' ? 'square' : 'triangle'
-    this.oscA.frequency.value = kind === 'piston' ? 32 : 55
-    this.oscB.frequency.value = kind === 'piston' ? 16 : 82
-    const aGain = ctx.createGain()
-    aGain.gain.value = kind === 'piston' ? 0.35 : 0.5
-    const bGain = ctx.createGain()
-    bGain.gain.value = kind === 'piston' ? 0.2 : 0.45
-    this.oscA.connect(aGain)
-    this.oscB.connect(bGain)
-    aGain.connect(this.engFilter)
-    bGain.connect(this.engFilter)
-    this.oscA.start()
-    this.oscB.start()
+    this.pLfo = osc('sine', 12)
+    this.pLfoGain = gain(0.13)
+    this.pLfo.connect(this.pLfoGain)
+    this.pLfoGain.connect(this.pAM.gain)
+    this.pLfo.start()
 
-    // Propeller / fan buzz amplitude modulation
-    this.lfo = ctx.createOscillator()
-    this.lfoGain = ctx.createGain()
-    this.lfo.type = 'sine'
-    this.lfo.frequency.value = kind === 'piston' ? 40 : 22
-    this.lfoGain.gain.value = kind === 'piston' ? 0.18 : 0.05
-    const engAmp = ctx.createGain()
-    engAmp.gain.value = 1
-    this.engFilter.disconnect()
-    this.engFilter.connect(engAmp)
-    engAmp.connect(this.engGain)
-    engAmp.gain.value = 0.72
-    this.lfo.connect(this.lfoGain)
-    this.lfoGain.connect(engAmp.gain)
-    this.lfo.start()
+    // Prop wash hiss.
+    const pHiss = noise(this.pinkBuffer, 1.35, 1.35)
+    this.pHissBand = filter('bandpass', 520, 0.6)
+    this.pHissGain = gain(0)
+    pHiss.connect(this.pHissBand)
+    this.pHissBand.connect(this.pHissGain)
+    this.pHissGain.connect(this.pOut)
 
-    // Core rumble / combustion noise
-    const engNoise = noise(0.4)
-    this.engNoiseFilter = ctx.createBiquadFilter()
-    this.engNoiseFilter.type = 'bandpass'
-    this.engNoiseFilter.frequency.value = kind === 'piston' ? 140 : 320
-    this.engNoiseFilter.Q.value = kind === 'piston' ? 0.8 : 1.2
-    this.engNoiseGain = ctx.createGain()
-    this.engNoiseGain.gain.value = 0
-    engNoise.connect(this.engNoiseFilter)
-    this.engNoiseFilter.connect(this.engNoiseGain)
-    this.engNoiseGain.connect(this.engineBus)
+    /* ------------------------- Jet engine ------------------------- */
+    this.jOut = gain(0, this.engineBus)
+    this.jCoreAM = gain(0.86)
+    this.jCoreAM.connect(this.jOut)
+    this.jLfo = osc('sine', 22)
+    this.jLfoGain = gain(0.1)
+    this.jLfo.connect(this.jLfoGain)
+    this.jLfoGain.connect(this.jCoreAM.gain)
+    this.jLfo.start()
 
-    // Whine layers (turbines / gearbox)
-    this.oscWhine = ctx.createOscillator()
-    this.oscWhine.type = 'sine'
-    this.oscWhine.frequency.value = 900
-    this.whineGain = ctx.createGain()
-    this.whineGain.gain.value = 0
-    this.oscWhine.connect(this.whineGain)
-    this.whineGain.connect(this.engineBus)
-    this.oscWhine.start()
+    // Core buzz (low-passed saw = warm rumble, not a buzzsaw).
+    this.jCoreLow = filter('lowpass', 260, 0.5)
+    this.jCoreGain = gain(0.32)
+    this.jCoreLow.connect(this.jCoreGain)
+    this.jCoreGain.connect(this.jCoreAM)
+    this.jCore = osc('sawtooth', 48, this.jCoreLow)
+    this.jCore.start()
 
-    this.oscWhine2 = ctx.createOscillator()
-    this.oscWhine2.type = 'triangle'
-    this.oscWhine2.frequency.value = 2400
-    this.whine2Gain = ctx.createGain()
-    this.whine2Gain.gain.value = 0
-    this.oscWhine2.connect(this.whine2Gain)
-    this.whine2Gain.connect(this.engineBus)
-    this.oscWhine2.start()
+    // Low rumble.
+    const jRumble = noise(this.pinkBuffer, 0.6, 0.72)
+    this.jRumbleLow = filter('lowpass', 170, 0.6)
+    this.jRumbleGain = gain(0.7)
+    jRumble.connect(this.jRumbleLow)
+    this.jRumbleLow.connect(this.jRumbleGain)
+    this.jRumbleGain.connect(this.jOut)
 
-    // Low sub for jets / afterburner
-    this.subOsc = ctx.createOscillator()
-    this.subOsc.type = 'sine'
-    this.subOsc.frequency.value = 38
-    this.subGain = ctx.createGain()
-    this.subGain.gain.value = 0
-    this.subOsc.connect(this.subGain)
-    this.subGain.connect(this.engineBus)
-    this.subOsc.start()
+    // Fan / exhaust hiss.
+    const jHiss = noise(this.whiteBuffer, 0.2, 1)
+    this.jHissBand = filter('bandpass', 1100, 0.65)
+    this.jHissGain = gain(0.2)
+    jHiss.connect(this.jHissBand)
+    this.jHissBand.connect(this.jHissGain)
+    this.jHissGain.connect(this.jOut)
 
-    // Afterburner roar
-    const abNoise = noise(1.1)
-    this.abNoiseFilter = ctx.createBiquadFilter()
-    this.abNoiseFilter.type = 'lowpass'
-    this.abNoiseFilter.frequency.value = 520
-    this.abNoiseFilter.Q.value = 0.6
-    this.abNoiseGain = ctx.createGain()
-    this.abNoiseGain.gain.value = 0
-    abNoise.connect(this.abNoiseFilter)
-    this.abNoiseFilter.connect(this.abNoiseGain)
-    this.abNoiseGain.connect(this.engineBus)
-    this.abGain = this.abNoiseGain
+    // Spool whine (fundamental + 1.48x blade harmonic).
+    this.jWhine1Gain = gain(0)
+    this.jWhine2Gain = gain(0)
+    this.jWhine1 = osc('sine', 600, this.jWhine1Gain)
+    this.jWhine2 = osc('triangle', 900, this.jWhine2Gain)
+    this.jWhine1Gain.connect(this.jOut)
+    this.jWhine2Gain.connect(this.jOut)
+    this.jWhine1.start()
+    this.jWhine2.start()
 
-    /* ------------------------- Wind + rain ------------------------- */
-    const windNoise = noise(0.2)
-    this.windFilter = ctx.createBiquadFilter()
-    this.windFilter.type = 'bandpass'
-    this.windFilter.frequency.value = 350
-    this.windFilter.Q.value = 0.55
-    this.windGain = ctx.createGain()
-    this.windGain.gain.value = 0.04
-    windNoise.connect(this.windFilter)
-    this.windFilter.connect(this.windGain)
-    this.windGain.connect(this.windBus)
+    // Sub / low-frequency throb.
+    this.jSubGain = gain(0, this.jOut)
+    this.jSub = osc('sine', 32, this.jSubGain)
+    this.jSub.start()
 
-    const windNoise2 = noise(1.7)
-    const windHigh = ctx.createBiquadFilter()
-    windHigh.type = 'highpass'
-    windHigh.frequency.value = 2200
-    const windHighGain = ctx.createGain()
-    windHighGain.gain.value = 0.006
-    windNoise2.connect(windHigh)
-    windHigh.connect(windHighGain)
-    windHighGain.connect(this.windBus)
-    this.windHighGain = windHighGain
+    // Afterburner roar (F-16 and any future afterburning type).
+    const jAb = noise(this.pinkBuffer, 1.9, 0.62)
+    this.jAbLow = filter('lowpass', 360, 0.5)
+    this.jAbGain = gain(0)
+    jAb.connect(this.jAbLow)
+    this.jAbLow.connect(this.jAbGain)
+    this.jAbGain.connect(this.jOut)
 
-    const rainNoise = noise(2.2)
-    this.rainFilter = ctx.createBiquadFilter()
-    this.rainFilter.type = 'highpass'
-    this.rainFilter.frequency.value = 1800
-    this.rainGain = ctx.createGain()
-    this.rainGain.gain.value = 0
-    rainNoise.connect(this.rainFilter)
-    this.rainFilter.connect(this.rainGain)
-    this.rainGain.connect(this.ambBus)
+    /* ------------------------- Environment ------------------------- */
+    const windSrc = noise(this.pinkBuffer, 0.1, 0.85)
+    this.windBand = filter('bandpass', 260, 0.5)
+    this.windGain = gain(0.03, this.envBus)
+    windSrc.connect(this.windBand)
+    this.windBand.connect(this.windGain)
+
+    const windHi = noise(this.whiteBuffer, 0.5, 0.9)
+    const windHiFilter = filter('highpass', 1900, 0.4)
+    this.windHiGain = gain(0, this.envBus)
+    windHi.connect(windHiFilter)
+    windHiFilter.connect(this.windHiGain)
+
+    const rainSrc = noise(this.whiteBuffer, 1.1, 1.3)
+    const rainFilter = filter('highpass', 1600, 0.4)
+    this.rainGain = gain(0, this.envBus)
+    rainSrc.connect(rainFilter)
+    rainFilter.connect(this.rainGain)
+    this.rainGain.gain.value = this.weather.rain * 0.26
 
     /* ------------------------- Cockpit ambience ------------------------- */
-    this.ambOsc = ctx.createOscillator()
-    this.ambOsc.type = 'sine'
-    this.ambOsc.frequency.value = 118
-    this.ambGain = ctx.createGain()
-    this.ambGain.gain.value = 0.025
-    this.ambOsc.connect(this.ambGain)
-    this.ambGain.connect(this.ambBus)
-    this.ambOsc.start()
+    const ambNoise = noise(this.pinkBuffer, 2.2, 0.55)
+    const ambLow = filter('lowpass', 300, 0.5)
+    this.ambNoiseGain = gain(0.55)
+    ambNoise.connect(ambLow)
+    ambLow.connect(this.ambNoiseGain)
+    this.ambNoiseGain.connect(this.cockpitBus)
+    const ambHum = osc('sine', 104, gain(0.1, this.cockpitBus))
+    ambHum.start()
 
     /* ------------------------- Warnings ------------------------- */
-    this.stallOsc = ctx.createOscillator()
-    this.stallOsc.type = 'square'
-    this.stallOsc.frequency.value = 640
-    const stallTone = ctx.createBiquadFilter()
-    stallTone.type = 'bandpass'
-    stallTone.frequency.value = 700
-    stallTone.Q.value = 1.4
-    this.stallGain = ctx.createGain()
-    this.stallGain.gain.value = 0
-    this.stallOsc.connect(stallTone)
-    stallTone.connect(this.stallGain)
-    this.stallGain.connect(this.warnBus)
-    this.stallOsc.start()
-    this.stallLfo = ctx.createOscillator()
-    this.stallLfo.type = 'square'
-    this.stallLfo.frequency.value = 9
-    const stallLfoGain = ctx.createGain()
-    stallLfoGain.gain.value = 0.5
-    this.stallLfo.connect(stallLfoGain)
-    stallLfoGain.connect(this.stallGain.gain)
-    this.stallLfo.start()
+    // Stall horn: gated 9 Hz tone, only audible when stallWarning is set.
+    const stallOsc = osc('triangle', 620)
+    const stallBand = filter('bandpass', 660, 1.1)
+    const stallPulse = gain(0.5)
+    const stallLfo = ctx.createOscillator()
+    stallLfo.type = 'square'
+    stallLfo.frequency.value = 8.5
+    const stallLfoGain = gain(0.5)
+    stallLfo.connect(stallLfoGain)
+    stallLfoGain.connect(stallPulse.gain)
+    stallLfo.start()
+    this.stallEnv = gain(0, this.warnBus)
+    stallOsc.connect(stallBand)
+    stallBand.connect(stallPulse)
+    stallPulse.connect(this.stallEnv)
+    stallOsc.start()
 
-    this.overOsc = ctx.createOscillator()
-    this.overOsc.type = 'sawtooth'
-    this.overOsc.frequency.value = 210
-    const overTone = ctx.createBiquadFilter()
-    overTone.type = 'lowpass'
-    overTone.frequency.value = 480
-    this.overGain = ctx.createGain()
-    this.overGain.gain.value = 0
-    this.overOsc.connect(overTone)
-    overTone.connect(this.overGain)
-    this.overGain.connect(this.warnBus)
-    this.overOsc.start()
+    // Overspeed clacker.
+    const overOsc = osc('sawtooth', 190)
+    const overBand = filter('bandpass', 430, 1.4)
+    const overPulse = gain(0.5)
+    const overLfo = ctx.createOscillator()
+    overLfo.type = 'square'
+    overLfo.frequency.value = 13
+    const overLfoGain = gain(0.5)
+    overLfo.connect(overLfoGain)
+    overLfoGain.connect(overPulse.gain)
+    overLfo.start()
+    this.overEnv = gain(0, this.warnBus)
+    overOsc.connect(overBand)
+    overBand.connect(overPulse)
+    overPulse.connect(this.overEnv)
+    overOsc.start()
+
+    // Gear-up caution tone.
+    const gearOsc = osc('triangle', 390)
+    const gearFilter = filter('lowpass', 1100, 0.6)
+    this.gearEnv = gain(0, this.warnBus)
+    gearOsc.connect(gearFilter)
+    gearFilter.connect(this.gearEnv)
+    gearOsc.start()
 
     if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined)
-    this.applyWeather()
   }
 
-  private windHighGain!: GainNode
-
-  private applyWeather() {
-    if (!this.ctx) return
-    this.rainGain.gain.value = this.weather.rain * 0.24
-    this.rainFilter.frequency.value = 1400 + this.weather.rain * 1500
-  }
-
-  setPaused(paused: boolean) {
-    if (!this.ctx || !this.master) return
-    const t = this.ctx.currentTime
-    this.master.gain.setTargetAtTime(paused ? 0 : this.settings.master, t, 0.12)
-  }
-
-  update(frame: AudioFrame, dt: number, smoothSpeed = 6) {
+  /** Called once per render frame while running. */
+  update(frame: AudioFrame, dt: number) {
     if (!this.ctx || !this.started) return
     const ctx = this.ctx
     const t = ctx.currentTime
-    const k = Math.min(1, dt * smoothSpeed)
-    const kind = this.spec.engineKind
-    const rpm = Math.max(0, Math.min(1.05, frame.rpmPct))
-    const thr = Math.max(0, Math.min(1, frame.throttle))
-    const spd = Math.max(0, Math.min(600, frame.airspeedKt))
-    const alive = frame.engineOn ? 1 : 0
+    const dtc = clamp(dt, 0.001, 0.1)
+    const spec = this.spec
+    const kind = spec.engineKind
+    const rpm = clamp(frame.rpmPct, 0, 1.05)
+    const thr = clamp(frame.throttle, 0, 1)
+    const spd = clamp(frame.airspeedKt, 0, 900)
+    const cockpit = !!frame.cockpit
 
-    const set = (param: AudioParam, value: number, tau = 0.06) => {
+    const set = (param: AudioParam, value: number, tau = 0.08) => {
       param.setTargetAtTime(Number.isFinite(value) ? value : 0, t, tau)
     }
 
+    // Engine start / shutdown envelope + starter cue.
+    if (frame.engineOn && this.prevEngineOn === false) this.playStarter()
+    this.prevEngineOn = frame.engineOn
+    const aliveTarget = frame.engineOn ? 1 : 0
+    this.engineLevel += (aliveTarget - this.engineLevel) * (1 - Math.exp(-dtc * 4))
+    const alive = this.engineLevel
+
     if (kind === 'piston') {
-      // Firing frequency: 4-cylinder boxer = 2 pulses per rev
-      const fire = (28 + rpm * 92 * (0.96 + thr * 0.08)) * alive
-      this.oscA.frequency.setTargetAtTime(fire, t, 0.08)
-      this.oscB.frequency.setTargetAtTime(fire * 0.5, t, 0.08)
-      this.lfo.frequency.setTargetAtTime(fire * 0.5, t, 0.08)
-      this.engFilter.frequency.setTargetAtTime(340 + rpm * 900 + thr * 500, t, 0.08)
-      this.engGain.gain.setTargetAtTime(alive * (0.06 + rpm * 0.2 + thr * 0.17), t, 0.08)
-      this.engNoiseFilter.frequency.setTargetAtTime(90 + rpm * 190 + thr * 80, t, 0.1)
-      this.engNoiseGain.gain.setTargetAtTime(alive * (0.05 + rpm * 0.16 + thr * 0.14), t, 0.08)
-      this.whineGain.gain.setTargetAtTime(alive * rpm * 0.012, t, 0.1)
-      this.oscWhine.frequency.setTargetAtTime(420 + rpm * 520, t, 0.1)
-      this.subGain.gain.setTargetAtTime(0, t, 0.1)
-      this.whine2Gain.gain.setTargetAtTime(0, t, 0.1)
-      this.abGain.gain.setTargetAtTime(0, t, 0.1)
+      // Four-stroke four-cylinder: two power pulses per revolution.
+      const rps = (rpm * spec.maxRpm) / 60
+      const fire = Math.max(5, rps * 2)
+      const interior = cockpit ? 1 : 0.78
+      set(this.pOscFire.frequency, fire, 0.05)
+      set(this.pOscRot.frequency, Math.max(2.5, rps), 0.05)
+      set(this.pLfo.frequency, Math.max(2.5, rps), 0.06)
+      set(this.pLfoGain.gain, 0.1 + 0.08 * rpm, 0.1)
+      set(this.pLow.frequency, 130 + rpm * 720 + thr * 260, 0.09)
+      set(this.pMix.gain, 0.45 + 0.45 * rpm, 0.1)
+      set(this.pBand.frequency, 65 + rpm * 185 + thr * 55, 0.09)
+      set(this.pNoiseGain.gain, 0.5 + 0.55 * rpm + 0.25 * thr, 0.1)
+      set(this.pHissBand.frequency, 420 + rpm * 900 + thr * 500, 0.09)
+      set(this.pHissGain.gain, 0.03 + 0.09 * rpm + 0.14 * thr, 0.1)
+      set(this.pOut.gain, alive * (0.12 + 0.4 * rpm + 0.2 * thr) * interior, 0.08)
+      // Keep the jet branch silent (it is built but unused).
+      set(this.jOut.gain, 0, 0.05)
     } else {
-      // Turbofan / turbojet: spool frequency, hiss and whine
-      const base = kind === 'turbojet' ? 72 : 46
-      const span = kind === 'turbojet' ? 150 : 88
-      const core = (base + rpm * span) * (0.9 + thr * 0.12)
-      this.oscA.frequency.setTargetAtTime(core * alive, t, 0.14)
-      this.oscB.frequency.setTargetAtTime(core * 1.51 * alive, t, 0.14)
-      this.lfo.frequency.setTargetAtTime(core * 0.5, t, 0.14)
-      this.engFilter.frequency.setTargetAtTime(220 + rpm * 1100 + thr * 600, t, 0.1)
-      this.engGain.gain.setTargetAtTime(alive * (0.05 + rpm * 0.15 + thr * 0.16), t, 0.12)
-      this.engNoiseFilter.frequency.setTargetAtTime(180 + rpm * 780 + thr * 520, t, 0.12)
-      this.engNoiseGain.gain.setTargetAtTime(alive * (0.04 + rpm * 0.2 + thr * 0.26), t, 0.1)
-      this.oscWhine.frequency.setTargetAtTime((620 + rpm * 2300) * alive, t, 0.2)
-      this.whineGain.gain.setTargetAtTime(alive * (0.008 + rpm * 0.03 + thr * 0.012), t, 0.12)
-      this.oscWhine2.frequency.setTargetAtTime((1700 + rpm * 3600) * alive, t, 0.2)
-      this.whine2Gain.gain.setTargetAtTime(alive * rpm * 0.007, t, 0.12)
-      this.subOsc.frequency.setTargetAtTime(30 + rpm * 34, t, 0.2)
-      this.subGain.gain.setTargetAtTime(alive * (0.06 + rpm * 0.2 + thr * 0.16), t, 0.12)
-      const ab = kind === 'turbojet' ? frame.afterburner : 0
-      this.abNoiseFilter.frequency.setTargetAtTime(380 + ab * 560, t, 0.1)
-      this.abNoiseGain.gain.setTargetAtTime(alive * ab * 0.62, t, 0.07)
+      const turbojet = kind === 'turbojet'
+      const core = (turbojet ? 68 : 42) + rpm * (turbojet ? 155 : 84)
+      const fanHiss = turbojet ? 0.6 : 1
+      const interior = cockpit ? 0.95 : 0.82
+      const whine1 = (turbojet ? 760 : 460) + rpm * (turbojet ? 2500 : 1850)
+      set(this.jCore.frequency, core, 0.12)
+      set(this.jLfo.frequency, core * 0.5, 0.12)
+      set(this.jLfoGain.gain, 0.07, 0.12)
+      set(this.jCoreLow.frequency, 160 + rpm * 880 + thr * 460, 0.1)
+      set(this.jCoreGain.gain, 0.25 + 0.25 * thr, 0.12)
+      set(this.jRumbleLow.frequency, 105 + rpm * 290 + thr * 160, 0.1)
+      set(this.jRumbleGain.gain, 0.45 + 0.55 * rpm + 0.5 * thr, 0.12)
+      set(this.jHissBand.frequency, 620 + rpm * 2000 + thr * 850, 0.1)
+      set(this.jHissGain.gain, (0.08 + 0.42 * rpm + 0.42 * thr) * fanHiss, 0.1)
+      set(this.jWhine1.frequency, whine1, 0.16)
+      set(this.jWhine2.frequency, whine1 * 1.482, 0.16)
+      set(this.jWhine1Gain.gain, alive * (0.012 + rpm * rpm * 0.085 + thr * 0.03), 0.12)
+      set(this.jWhine2Gain.gain, alive * (rpm * rpm * 0.025), 0.12)
+      set(this.jSub.frequency, 28 + rpm * 30, 0.16)
+      set(this.jSubGain.gain, alive * (0.08 + 0.2 * rpm + 0.18 * thr), 0.12)
+      const ab = spec.hasAfterburner ? clamp(frame.afterburner, 0, 1) : 0
+      set(this.jAbLow.frequency, 260 + ab * 540, 0.1)
+      set(this.jAbGain.gain, alive * ab * 0.8, 0.08)
+      set(this.jOut.gain, alive * (0.17 + 0.42 * rpm + 0.22 * thr) * interior, 0.1)
+      set(this.pOut.gain, 0, 0.05)
     }
 
-    // Wind noise scales with airspeed and gusts
+    /* ------------------------- Wind, rain, ambience ------------------------- */
     const windBase = this.weather.windSpeed / 60
-    const windLevel = Math.pow(Math.min(1, spd / 190), 1.4) + windBase * 0.25
-    set(this.windGain.gain, 0.035 + windLevel * 0.26, 0.15)
-    set(this.windFilter.frequency, 260 + Math.min(2200, spd * 5.5), 0.15)
-    set(this.windHighGain.gain, windLevel * 0.03, 0.15)
+    const windLevel = Math.pow(clamp(spd / 220, 0, 1), 1.35) + windBase * 0.18
+    const exterior = cockpit ? 0.42 : 1
+    set(this.windGain.gain, (0.018 + windLevel * 0.26) * exterior, 0.15)
+    set(this.windBand.frequency, 150 + Math.min(1900, spd * 6.5), 0.15)
+    set(this.windHiGain.gain, Math.pow(clamp(spd / 300, 0, 1), 1.6) * 0.09 * exterior, 0.15)
+    set(this.rainGain.gain, this.weather.rain * (cockpit ? 0.18 : 0.26), 0.2)
+    set(this.ambNoiseGain.gain, 0.45 + Math.min(1, spd / 200) * 0.75, 0.2)
 
-    // Warnings
-    const stall = frame.stallWarning && frame.engineOn
-    set(this.stallGain.gain, stall ? 0.16 : 0, 0.03)
-    this.stallOsc.frequency.setTargetAtTime(stall ? 620 + Math.sin(t * 22) * 40 : 640, t, 0.02)
-    set(this.overGain.gain, frame.overspeed ? 0.08 : 0, 0.05)
+    this.cockpitFactor = cockpit ? 0.55 : 0.05
+    set(this.cockpitBus.gain, this.settings.cockpit * this.cockpitFactor, 0.18)
 
-    void k
+    /* ------------------------- Warnings ------------------------- */
+    set(this.stallEnv.gain, frame.stallWarning ? 0.13 : 0, 0.03)
+    set(this.overEnv.gain, frame.overspeed ? 0.065 : 0, 0.05)
+    set(this.gearEnv.gain, frame.gearWarning ? 0.045 : 0, 0.09)
   }
 
-  /** Short mechanical thump for gear / flaps / touchdown. */
+  /* ------------------------------------------------------------------ */
+  /* One-shots                                                           */
+  /* ------------------------------------------------------------------ */
+
+  /** Short starter crank/whirr played on the engine-start transition. */
+  private playStarter() {
+    if (!this.ctx || !this.started) return
+    const ctx = this.ctx
+    const t = ctx.currentTime
+    const piston = this.spec.engineKind === 'piston'
+    const dur = piston ? 0.75 : 1.25
+    // Crank / air-starter whine.
+    const osc = ctx.createOscillator()
+    osc.type = piston ? 'triangle' : 'sawtooth'
+    const f0 = piston ? 62 : 120
+    const f1 = piston ? 88 : 240
+    osc.frequency.setValueAtTime(f0, t)
+    osc.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.75)
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = piston ? 420 : 900
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(0.035, t + 0.08)
+    g.gain.setValueAtTime(0.035, t + dur * 0.72)
+    g.gain.exponentialRampToValueAtTime(0.0002, t + dur)
+    osc.connect(lp)
+    lp.connect(g)
+    g.connect(this.fxBus)
+    osc.start(t)
+    osc.stop(t + dur + 0.05)
+
+    // Starter air / gear noise.
+    const src = ctx.createBufferSource()
+    src.buffer = this.pinkBuffer
+    src.loop = true
+    const band = ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = piston ? 210 : 640
+    band.Q.value = 0.8
+    const ng = ctx.createGain()
+    ng.gain.setValueAtTime(0.0001, t)
+    ng.gain.exponentialRampToValueAtTime(piston ? 0.09 : 0.075, t + 0.05)
+    ng.gain.exponentialRampToValueAtTime(0.0002, t + dur)
+    src.connect(band)
+    band.connect(ng)
+    ng.connect(this.fxBus)
+    src.start(t, 0)
+    src.stop(t + dur + 0.05)
+  }
+
+  /** Mechanical thump / whirr for gear, flaps, touchdown, crash and UI clicks. */
   playClunk(kind: 'gear' | 'flaps' | 'touchdown' | 'crash' | 'click', intensity = 1) {
     if (!this.ctx || !this.started) return
     const ctx = this.ctx
     const t = ctx.currentTime
-    if (kind === 'flaps') {
-      const osc = ctx.createOscillator()
-      osc.type = 'sawtooth'
-      osc.frequency.setValueAtTime(120, t)
-      osc.frequency.linearRampToValueAtTime(150, t + 0.9)
-      const filt = ctx.createBiquadFilter()
-      filt.type = 'lowpass'
-      filt.frequency.value = 480
-      const g = ctx.createGain()
-      g.gain.setValueAtTime(0, t)
-      g.gain.linearRampToValueAtTime(0.05, t + 0.08)
-      g.gain.setValueAtTime(0.05, t + 0.75)
-      g.gain.linearRampToValueAtTime(0, t + 1.0)
-      osc.connect(filt)
-      filt.connect(g)
-      g.connect(this.engineBus)
-      osc.start(t)
-      osc.stop(t + 1.05)
-      return
-    }
+
     if (kind === 'click') {
       const osc = ctx.createOscillator()
-      osc.type = 'square'
-      osc.frequency.value = 980
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(920, t)
+      osc.frequency.exponentialRampToValueAtTime(620, t + 0.035)
       const g = ctx.createGain()
-      g.gain.setValueAtTime(0.035, t)
-      g.gain.exponentialRampToValueAtTime(0.0005, t + 0.05)
+      g.gain.setValueAtTime(0.028, t)
+      g.gain.exponentialRampToValueAtTime(0.0004, t + 0.045)
       osc.connect(g)
-      g.connect(this.warnBus)
+      g.connect(this.fxBus)
       osc.start(t)
       osc.stop(t + 0.06)
       return
     }
-    if (!this.noiseBuffer) return
-    const dur = kind === 'touchdown' ? 0.5 : kind === 'crash' ? 1.6 : 0.35
+
+    if (kind === 'gear' || kind === 'flaps') {
+      const dur = kind === 'gear' ? 0.85 : 0.95
+      // Hydraulic / electric motor whirr.
+      const osc = ctx.createOscillator()
+      osc.type = 'sawtooth'
+      const f0 = kind === 'gear' ? 64 : 96
+      const f1 = kind === 'gear' ? 92 : 128
+      osc.frequency.setValueAtTime(f0, t)
+      osc.frequency.linearRampToValueAtTime(f1, t + dur)
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = kind === 'gear' ? 380 : 460
+      const g = ctx.createGain()
+      const peak = kind === 'gear' ? 0.032 : 0.022
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(peak, t + 0.07)
+      g.gain.setValueAtTime(peak, t + dur * 0.72)
+      g.gain.linearRampToValueAtTime(0, t + dur)
+      osc.connect(lp)
+      lp.connect(g)
+      g.connect(this.fxBus)
+      osc.start(t)
+      osc.stop(t + dur + 0.05)
+      // Lock thunk at the end.
+      const thunk = ctx.createOscillator()
+      thunk.type = 'sine'
+      thunk.frequency.setValueAtTime(kind === 'gear' ? 74 : 90, t + dur * 0.86)
+      thunk.frequency.exponentialRampToValueAtTime(38, t + dur * 0.86 + 0.14)
+      const tg = ctx.createGain()
+      const ts = t + dur * 0.86
+      tg.gain.setValueAtTime(0.0001, ts)
+      tg.gain.exponentialRampToValueAtTime(kind === 'gear' ? 0.11 : 0.045, ts + 0.012)
+      tg.gain.exponentialRampToValueAtTime(0.0002, ts + 0.16)
+      thunk.connect(tg)
+      tg.connect(this.fxBus)
+      thunk.start(ts)
+      thunk.stop(ts + 0.2)
+      return
+    }
+
+    /* Touchdown / crash noise burst + low thud. */
+    const crash = kind === 'crash'
+    const dur = crash ? 1.5 : 0.42
+    const sink = clamp(intensity, 0, 10)
     const src = ctx.createBufferSource()
-    src.buffer = this.noiseBuffer
-    const filt = ctx.createBiquadFilter()
-    filt.type = 'lowpass'
-    filt.frequency.value = kind === 'touchdown' ? 260 + intensity * 240 : kind === 'crash' ? 1800 : 300
-    const g = ctx.createGain()
-    const peak = kind === 'touchdown' ? 0.32 * Math.min(1.8, 0.4 + intensity) : kind === 'crash' ? 0.6 : 0.3
-    g.gain.setValueAtTime(0, t)
-    g.gain.linearRampToValueAtTime(peak, t + 0.012)
-    g.gain.exponentialRampToValueAtTime(0.0008, t + dur)
-    src.connect(filt)
-    filt.connect(g)
-    g.connect(this.engineBus)
-    src.start(t)
+    src.buffer = this.whiteBuffer
+    src.loop = true
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.setValueAtTime(crash ? 1600 : 320 + sink * 70, t)
+    lp.frequency.exponentialRampToValueAtTime(crash ? 180 : 140, t + dur)
+    const ng = ctx.createGain()
+    const peak = crash ? 0.5 : Math.min(0.34, 0.08 + sink * 0.07)
+    ng.gain.setValueAtTime(0.0001, t)
+    ng.gain.exponentialRampToValueAtTime(peak, t + 0.012)
+    ng.gain.exponentialRampToValueAtTime(0.0003, t + dur)
+    src.connect(lp)
+    lp.connect(ng)
+    ng.connect(this.fxBus)
+    src.start(t, 0)
     src.stop(t + dur + 0.05)
-    // low thud
+
     const osc = ctx.createOscillator()
     osc.type = 'sine'
-    osc.frequency.setValueAtTime(kind === 'touchdown' ? 70 : 55, t)
-    osc.frequency.exponentialRampToValueAtTime(32, t + dur)
+    osc.frequency.setValueAtTime(crash ? 58 : 68, t)
+    osc.frequency.exponentialRampToValueAtTime(crash ? 26 : 36, t + dur * 0.8)
     const og = ctx.createGain()
-    og.gain.setValueAtTime(peak * 0.9, t)
-    og.gain.exponentialRampToValueAtTime(0.0008, t + dur)
+    og.gain.setValueAtTime(0.0001, t)
+    og.gain.exponentialRampToValueAtTime(peak * 0.95, t + 0.01)
+    og.gain.exponentialRampToValueAtTime(0.0003, t + dur * 0.9)
     osc.connect(og)
-    og.connect(this.engineBus)
+    og.connect(this.fxBus)
     osc.start(t)
     osc.stop(t + dur + 0.05)
+
+    // Tyre chirp on touchdown.
+    if (!crash) {
+      const chirp = ctx.createBufferSource()
+      chirp.buffer = this.whiteBuffer
+      const bp = ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.frequency.value = 1500
+      bp.Q.value = 2.2
+      const cg = ctx.createGain()
+      cg.gain.setValueAtTime(0.0001, t)
+      cg.gain.exponentialRampToValueAtTime(0.045 * Math.min(1, 0.4 + sink * 0.16), t + 0.015)
+      cg.gain.exponentialRampToValueAtTime(0.0002, t + 0.16)
+      chirp.connect(bp)
+      bp.connect(cg)
+      cg.connect(this.fxBus)
+      chirp.start(t, 0.1)
+      chirp.stop(t + 0.2)
+    }
   }
 
-  /** Positive chime for completed objectives. */
+  /** Positive / negative chime for completed objectives and warnings. */
   playChime(success = true) {
     if (!this.ctx || !this.started) return
     const ctx = this.ctx
     const t = ctx.currentTime
-    const notes = success ? [660, 880, 1320] : [440, 330]
+    const notes = success ? [523.25, 659.25, 783.99, 1046.5] : [392, 329.63, 261.63]
     notes.forEach((f, i) => {
       const osc = ctx.createOscillator()
       osc.type = 'sine'
       osc.frequency.value = f
       const g = ctx.createGain()
-      const st = t + i * 0.1
+      const st = t + i * 0.085
       g.gain.setValueAtTime(0, st)
-      g.gain.linearRampToValueAtTime(0.08, st + 0.015)
-      g.gain.exponentialRampToValueAtTime(0.0006, st + 0.5)
+      g.gain.linearRampToValueAtTime(0.075, st + 0.015)
+      g.gain.exponentialRampToValueAtTime(0.0005, st + 0.55)
       osc.connect(g)
       g.connect(this.warnBus)
       osc.start(st)
-      osc.stop(st + 0.55)
+      osc.stop(st + 0.6)
     })
   }
 
   dispose() {
     if (this.ctx) {
       try {
-        this.ctx.close()
+        void this.ctx.close().catch(() => undefined)
       } catch {
         /* ignore */
       }

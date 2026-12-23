@@ -165,7 +165,7 @@ await page.waitForTimeout(1000)
 console.log('after R reset ->', JSON.stringify(await snap()))
 
 /* ---------------- 6. Crash overlay ---------------- */
-await teleport({ along: -350, across: 0, aglFt: 650, speedKt: 85, vsFpm: -9500, throttle: 0.4, flapIndex: 0 })
+await teleport({ along: -350, across: 0, aglFt: 120, speedKt: 95, vsFpm: -12000, throttle: 0, flapIndex: 0 })
 const tc = Date.now()
 let crashed = false
 while (Date.now() - tc < 25000) {

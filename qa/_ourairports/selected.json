@@ -1,0 +1,1244 @@
+{
+  "source": "OurAirports (public domain)",
+  "fetched": "2026-12-23",
+  "airports": {
+    "VAID": {
+      "icao": "VAID",
+      "iata": "IDR",
+      "name": "Devi Ahilya Bai Holkar International Airport",
+      "city": "Indore",
+      "country": "IN",
+      "region": "IN-MP",
+      "elevationFt": 1850,
+      "elevationM": 564,
+      "lat": 22.7214,
+      "lon": 75.8005,
+      "runways": [
+        {
+          "le": "07",
+          "he": "25",
+          "leHeading": 65,
+          "heHeading": 245,
+          "lengthM": 2754,
+          "widthM": 45,
+          "surface": "Composite",
+          "lighted": true
+        }
+      ]
+    },
+    "VABB": {
+      "icao": "VABB",
+      "iata": "BOM",
+      "name": "Chhatrapati Shivaji Maharaj International Airport",
+      "city": "Mumbai",
+      "country": "IN",
+      "region": "IN-MM",
+      "elevationFt": 39,
+      "elevationM": 12,
+      "lat": 19.0887,
+      "lon": 72.8679,
+      "runways": [
+        {
+          "le": "09",
+          "he": "27",
+          "leHeading": 89,
+          "heHeading": 269,
+          "lengthM": 3509,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "14",
+          "he": "32",
+          "leHeading": 134,
+          "heHeading": 314,
+          "lengthM": 2871,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "VIDP": {
+      "icao": "VIDP",
+      "iata": "DEL",
+      "name": "Indira Gandhi International Airport",
+      "city": "New Delhi",
+      "country": "IN",
+      "region": "IN-DL",
+      "elevationFt": 777,
+      "elevationM": 237,
+      "lat": 28.5556,
+      "lon": 77.0952,
+      "runways": [
+        {
+          "le": "11R",
+          "he": "29L",
+          "leHeading": 103,
+          "heHeading": 283,
+          "lengthM": 4430,
+          "widthM": 60,
+          "surface": "ASPH",
+          "lighted": true
+        },
+        {
+          "le": "11L",
+          "he": "29R",
+          "leHeading": 103,
+          "heHeading": 283,
+          "lengthM": 4170,
+          "widthM": 45,
+          "surface": "ASPH",
+          "lighted": false
+        },
+        {
+          "le": "10",
+          "he": "28",
+          "leHeading": 104,
+          "heHeading": 284,
+          "lengthM": 3813,
+          "widthM": 45,
+          "surface": "ASPH",
+          "lighted": true
+        },
+        {
+          "le": "09",
+          "he": "27",
+          "leHeading": 91,
+          "heHeading": 271,
+          "lengthM": 2816,
+          "widthM": 45,
+          "surface": "ASPH",
+          "lighted": true
+        }
+      ]
+    },
+    "VOBL": {
+      "icao": "VOBL",
+      "iata": "BLR",
+      "name": "Kempegowda International Airport Bengaluru",
+      "city": "Bengaluru",
+      "country": "IN",
+      "region": "IN-KA",
+      "elevationFt": 3000,
+      "elevationM": 914,
+      "lat": 13.1979,
+      "lon": 77.7063,
+      "runways": [
+        {
+          "le": "09L",
+          "he": "27R",
+          "leHeading": null,
+          "heHeading": null,
+          "lengthM": 4000,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "09R",
+          "he": "27L",
+          "leHeading": 92,
+          "heHeading": 272,
+          "lengthM": 4000,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "VOHS": {
+      "icao": "VOHS",
+      "iata": "HYD",
+      "name": "Rajiv Gandhi International Airport",
+      "city": "Hyderabad",
+      "country": "IN",
+      "region": "IN-TG",
+      "elevationFt": 2024,
+      "elevationM": 617,
+      "lat": 17.2313,
+      "lon": 78.4299,
+      "runways": [
+        {
+          "le": "09R",
+          "he": "27L",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 4260,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "09L",
+          "he": "27R",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 3707,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "VOMM": {
+      "icao": "VOMM",
+      "iata": "MAA",
+      "name": "Chennai International Airport",
+      "city": "Chennai",
+      "country": "IN",
+      "region": "IN-TN",
+      "elevationFt": 52,
+      "elevationM": 16,
+      "lat": 12.99,
+      "lon": 80.1693,
+      "runways": [
+        {
+          "le": "07",
+          "he": "25",
+          "leHeading": 71,
+          "heHeading": 251,
+          "lengthM": 3661,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "12",
+          "he": "30",
+          "leHeading": 119,
+          "heHeading": 299,
+          "lengthM": 2890,
+          "widthM": 45,
+          "surface": "Concrete",
+          "lighted": true
+        }
+      ]
+    },
+    "OMDB": {
+      "icao": "OMDB",
+      "iata": "DXB",
+      "name": "Dubai International Airport",
+      "city": "Dubai",
+      "country": "AE",
+      "region": "AE-DU",
+      "elevationFt": 62,
+      "elevationM": 19,
+      "lat": 25.2498,
+      "lon": 55.371,
+      "runways": [
+        {
+          "le": "12R",
+          "he": "30L",
+          "leHeading": 121,
+          "heHeading": 301,
+          "lengthM": 4447,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "12L",
+          "he": "30R",
+          "leHeading": 121,
+          "heHeading": 301,
+          "lengthM": 4351,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "OMAA": {
+      "icao": "OMAA",
+      "iata": "AUH",
+      "name": "Zayed International Airport",
+      "city": "Abu Dhabi",
+      "country": "AE",
+      "region": "AE-AZ",
+      "elevationFt": 88,
+      "elevationM": 27,
+      "lat": 24.441,
+      "lon": 54.6492,
+      "runways": [
+        {
+          "le": "13R",
+          "he": "31L",
+          "leHeading": 128,
+          "heHeading": 308,
+          "lengthM": 4106,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "13L",
+          "he": "31R",
+          "leHeading": 128,
+          "heHeading": 308,
+          "lengthM": 4100,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "EGLL": {
+      "icao": "EGLL",
+      "iata": "LHR",
+      "name": "London Heathrow Airport",
+      "city": "London",
+      "country": "GB",
+      "region": "GB-ENG",
+      "elevationFt": 83,
+      "elevationM": 25,
+      "lat": 51.4707,
+      "lon": -0.4599,
+      "runways": [
+        {
+          "le": "09L",
+          "he": "27R",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 3901,
+          "widthM": 50,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "09R",
+          "he": "27L",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 3658,
+          "widthM": 50,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "WSSS": {
+      "icao": "WSSS",
+      "iata": "SIN",
+      "name": "Singapore Changi Airport",
+      "city": "Singapore",
+      "country": "SG",
+      "region": "SG-04",
+      "elevationFt": 22,
+      "elevationM": 7,
+      "lat": 1.3502,
+      "lon": 103.994,
+      "runways": [
+        {
+          "le": "02C",
+          "he": "20C",
+          "leHeading": 23,
+          "heHeading": 203,
+          "lengthM": 4000,
+          "widthM": 60,
+          "surface": "PEM",
+          "lighted": true
+        },
+        {
+          "le": "02L",
+          "he": "20R",
+          "leHeading": 23,
+          "heHeading": 203,
+          "lengthM": 4000,
+          "widthM": 60,
+          "surface": "PEM",
+          "lighted": true
+        },
+        {
+          "le": "02R",
+          "he": "20L",
+          "leHeading": 23,
+          "heHeading": 203,
+          "lengthM": 4000,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "KJFK": {
+      "icao": "KJFK",
+      "iata": "JFK",
+      "name": "John F. Kennedy International Airport",
+      "city": "New York",
+      "country": "US",
+      "region": "US-NY",
+      "elevationFt": 13,
+      "elevationM": 4,
+      "lat": 40.6394,
+      "lon": -73.7793,
+      "runways": [
+        {
+          "le": "13R",
+          "he": "31L",
+          "leHeading": 121,
+          "heHeading": 301,
+          "lengthM": 4423,
+          "widthM": 61,
+          "surface": "PEM",
+          "lighted": true
+        },
+        {
+          "le": "04L",
+          "he": "22R",
+          "leHeading": 31,
+          "heHeading": 211,
+          "lengthM": 3682,
+          "widthM": 61,
+          "surface": "PEM",
+          "lighted": true
+        },
+        {
+          "le": "13L",
+          "he": "31R",
+          "leHeading": 121,
+          "heHeading": 301,
+          "lengthM": 3048,
+          "widthM": 61,
+          "surface": "PEM",
+          "lighted": true
+        },
+        {
+          "le": "04R",
+          "he": "22L",
+          "leHeading": 31,
+          "heHeading": 211,
+          "lengthM": 2560,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "KSFO": {
+      "icao": "KSFO",
+      "iata": "SFO",
+      "name": "San Francisco International Airport",
+      "city": "San Francisco",
+      "country": "US",
+      "region": "US-CA",
+      "elevationFt": 13,
+      "elevationM": 4,
+      "lat": 37.6198,
+      "lon": -122.3748,
+      "runways": [
+        {
+          "le": "10L",
+          "he": "28R",
+          "leHeading": 118,
+          "heHeading": 298,
+          "lengthM": 3618,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "10R",
+          "he": "28L",
+          "leHeading": 118,
+          "heHeading": 298,
+          "lengthM": 3469,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "1R",
+          "he": "19L",
+          "leHeading": 28,
+          "heHeading": 208,
+          "lengthM": 2640,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "1L",
+          "he": "19R",
+          "leHeading": 28,
+          "heHeading": 208,
+          "lengthM": 2332,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "KLAX": {
+      "icao": "KLAX",
+      "iata": "LAX",
+      "name": "Los Angeles International Airport",
+      "city": "Los Angeles",
+      "country": "US",
+      "region": "US-CA",
+      "elevationFt": 125,
+      "elevationM": 38,
+      "lat": 33.9425,
+      "lon": -118.408,
+      "runways": [
+        {
+          "le": "7L",
+          "he": "25R",
+          "leHeading": 83,
+          "heHeading": 263,
+          "lengthM": 3930,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "7R",
+          "he": "25L",
+          "leHeading": 83,
+          "heHeading": 263,
+          "lengthM": 3382,
+          "widthM": 61,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "6R",
+          "he": "24L",
+          "leHeading": 83,
+          "heHeading": 263,
+          "lengthM": 3310,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "6L",
+          "he": "24R",
+          "leHeading": 83,
+          "heHeading": 263,
+          "lengthM": 2721,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        }
+      ]
+    },
+    "VHHH": {
+      "icao": "VHHH",
+      "iata": "HKG",
+      "name": "Hong Kong International Airport",
+      "city": "Hong Kong",
+      "country": "HK",
+      "region": "HK-NT",
+      "elevationFt": 28,
+      "elevationM": 9,
+      "lat": 22.3118,
+      "lon": 113.9149,
+      "runways": [
+        {
+          "le": "07C",
+          "he": "25C",
+          "leHeading": 71,
+          "heHeading": 251,
+          "lengthM": 3800,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "07L",
+          "he": "25R",
+          "leHeading": 74,
+          "heHeading": 254,
+          "lengthM": 3800,
+          "widthM": 60,
+          "surface": "ASPH",
+          "lighted": true
+        },
+        {
+          "le": "07R",
+          "he": "25L",
+          "leHeading": 71,
+          "heHeading": 251,
+          "lengthM": 3800,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "RJTT": {
+      "icao": "RJTT",
+      "iata": "HND",
+      "name": "Tokyo Haneda International Airport",
+      "city": "Tokyo",
+      "country": "JP",
+      "region": "JP-13",
+      "elevationFt": 35,
+      "elevationM": 11,
+      "lat": 35.5497,
+      "lon": 139.787,
+      "runways": [
+        {
+          "le": "16L",
+          "he": "34R",
+          "leHeading": 150,
+          "heHeading": 330,
+          "lengthM": 3360,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "16R",
+          "he": "34L",
+          "leHeading": 150,
+          "heHeading": 330,
+          "lengthM": 3000,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "04",
+          "he": "22",
+          "leHeading": 35,
+          "heHeading": 215,
+          "lengthM": 2500,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "05",
+          "he": "23",
+          "leHeading": 43,
+          "heHeading": 223,
+          "lengthM": 2500,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "LFPG": {
+      "icao": "LFPG",
+      "iata": "CDG",
+      "name": "Charles de Gaulle International Airport",
+      "city": "Paris (Roissy-en-France, Val-d'Oise)",
+      "country": "FR",
+      "region": "FR-IDF",
+      "elevationFt": 392,
+      "elevationM": 119,
+      "lat": 49.009,
+      "lon": 2.5541,
+      "runways": [
+        {
+          "le": "08L",
+          "he": "26R",
+          "leHeading": 85,
+          "heHeading": 265,
+          "lengthM": 4215,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "09R",
+          "he": "27L",
+          "leHeading": 86,
+          "heHeading": 266,
+          "lengthM": 4200,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "08R",
+          "he": "26L",
+          "leHeading": 85,
+          "heHeading": 265,
+          "lengthM": 2700,
+          "widthM": 60,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "09L",
+          "he": "27R",
+          "leHeading": 85,
+          "heHeading": 265,
+          "lengthM": 2700,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "08H",
+          "he": "26H",
+          "leHeading": 85,
+          "heHeading": 265,
+          "lengthM": 440,
+          "widthM": 30,
+          "surface": "GRASS",
+          "lighted": false
+        }
+      ]
+    },
+    "EDDF": {
+      "icao": "EDDF",
+      "iata": "FRA",
+      "name": "Frankfurt Main Airport",
+      "city": "Frankfurt am Main",
+      "country": "DE",
+      "region": "DE-HE",
+      "elevationFt": 364,
+      "elevationM": 111,
+      "lat": 50.0267,
+      "lon": 8.5584,
+      "runways": [
+        {
+          "le": "07C",
+          "he": "25C",
+          "leHeading": 70,
+          "heHeading": 250,
+          "lengthM": 4000,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "07R",
+          "he": "25L",
+          "leHeading": 70,
+          "heHeading": 250,
+          "lengthM": 4000,
+          "widthM": 45,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "18",
+          "he": "36",
+          "leHeading": 180,
+          "heHeading": 360,
+          "lengthM": 4000,
+          "widthM": 45,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "07L",
+          "he": "25R",
+          "leHeading": 70,
+          "heHeading": 250,
+          "lengthM": 2800,
+          "widthM": 45,
+          "surface": "CON",
+          "lighted": true
+        }
+      ]
+    },
+    "EHAM": {
+      "icao": "EHAM",
+      "iata": "AMS",
+      "name": "Amsterdam Airport Schiphol",
+      "city": "Amsterdam",
+      "country": "NL",
+      "region": "NL-NH",
+      "elevationFt": -11,
+      "elevationM": -3,
+      "lat": 52.3086,
+      "lon": 4.7639,
+      "runways": [
+        {
+          "le": "18R",
+          "he": "36L",
+          "leHeading": 183,
+          "heHeading": 3,
+          "lengthM": 3800,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "09",
+          "he": "27",
+          "leHeading": 87,
+          "heHeading": 267,
+          "lengthM": 3453,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "06",
+          "he": "24",
+          "leHeading": 58,
+          "heHeading": 238,
+          "lengthM": 3439,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "18L",
+          "he": "36R",
+          "leHeading": 183,
+          "heHeading": 3,
+          "lengthM": 3400,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "18C",
+          "he": "36C",
+          "leHeading": 183,
+          "heHeading": 3,
+          "lengthM": 3300,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "04",
+          "he": "22",
+          "leHeading": 41,
+          "heHeading": 221,
+          "lengthM": 2020,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "LSZH": {
+      "icao": "LSZH",
+      "iata": "ZRH",
+      "name": "Zürich Airport",
+      "city": "Zurich",
+      "country": "CH",
+      "region": "CH-ZH",
+      "elevationFt": 1417,
+      "elevationM": 432,
+      "lat": 47.4581,
+      "lon": 8.5481,
+      "runways": [
+        {
+          "le": "16",
+          "he": "34",
+          "leHeading": 155,
+          "heHeading": 335,
+          "lengthM": 3700,
+          "widthM": 60,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "14",
+          "he": "32",
+          "leHeading": 137,
+          "heHeading": 317,
+          "lengthM": 3300,
+          "widthM": 60,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "10",
+          "he": "28",
+          "leHeading": 96,
+          "heHeading": 276,
+          "lengthM": 2500,
+          "widthM": 60,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "01H",
+          "he": "19H",
+          "leHeading": null,
+          "heHeading": null,
+          "lengthM": 308,
+          "widthM": 28,
+          "surface": "GRASS",
+          "lighted": false
+        }
+      ]
+    },
+    "KATL": {
+      "icao": "KATL",
+      "iata": "ATL",
+      "name": "Hartsfield Jackson Atlanta International Airport",
+      "city": "Atlanta",
+      "country": "US",
+      "region": "US-GA",
+      "elevationFt": 1026,
+      "elevationM": 313,
+      "lat": 33.6367,
+      "lon": -84.4281,
+      "runways": [
+        {
+          "le": "09L",
+          "he": "27R",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 3776,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "08R",
+          "he": "26L",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 3048,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "08L",
+          "he": "26R",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 2743,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "09R",
+          "he": "27L",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 2743,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "10",
+          "he": "28",
+          "leHeading": 90,
+          "heHeading": 270,
+          "lengthM": 2743,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        }
+      ]
+    },
+    "KDEN": {
+      "icao": "KDEN",
+      "iata": "DEN",
+      "name": "Denver International Airport",
+      "city": "Denver",
+      "country": "US",
+      "region": "US-CO",
+      "elevationFt": 5431,
+      "elevationM": 1655,
+      "lat": 39.86,
+      "lon": -104.6738,
+      "runways": [
+        {
+          "le": "16R",
+          "he": "34L",
+          "leHeading": 181,
+          "heHeading": 1,
+          "lengthM": 4877,
+          "widthM": 61,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "07",
+          "he": "25",
+          "leHeading": 91,
+          "heHeading": 271,
+          "lengthM": 3658,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "08",
+          "he": "26",
+          "leHeading": 91,
+          "heHeading": 271,
+          "lengthM": 3658,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "16L",
+          "he": "34R",
+          "leHeading": 181,
+          "heHeading": 1,
+          "lengthM": 3658,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "17L",
+          "he": "35R",
+          "leHeading": 181,
+          "heHeading": 1,
+          "lengthM": 3658,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        },
+        {
+          "le": "17R",
+          "he": "35L",
+          "leHeading": 181,
+          "heHeading": 1,
+          "lengthM": 3658,
+          "widthM": 46,
+          "surface": "CON",
+          "lighted": true
+        }
+      ]
+    },
+    "YSSY": {
+      "icao": "YSSY",
+      "iata": "SYD",
+      "name": "Sydney Kingsford Smith International Airport",
+      "city": "Sydney (Mascot)",
+      "country": "AU",
+      "region": "AU-NSW",
+      "elevationFt": 21,
+      "elevationM": 6,
+      "lat": -33.9461,
+      "lon": 151.177,
+      "runways": [
+        {
+          "le": "16R",
+          "he": "34L",
+          "leHeading": 168,
+          "heHeading": 348,
+          "lengthM": 3962,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "07",
+          "he": "25",
+          "leHeading": 74,
+          "heHeading": 254,
+          "lengthM": 2530,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "16L",
+          "he": "34R",
+          "leHeading": 168,
+          "heHeading": 348,
+          "lengthM": 2438,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "FAOR": {
+      "icao": "FAOR",
+      "iata": "JNB",
+      "name": "O.R. Tambo International Airport",
+      "city": "Johannesburg",
+      "country": "ZA",
+      "region": "ZA-GT",
+      "elevationFt": 5558,
+      "elevationM": 1694,
+      "lat": -26.1401,
+      "lon": 28.2468,
+      "runways": [
+        {
+          "le": "03L",
+          "he": "21R",
+          "leHeading": 14,
+          "heHeading": 194,
+          "lengthM": 4418,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "03R",
+          "he": "21L",
+          "leHeading": 14,
+          "heHeading": 194,
+          "lengthM": 3400,
+          "widthM": 60,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "SBGR": {
+      "icao": "SBGR",
+      "iata": "GRU",
+      "name": "São Paulo/Guarulhos–Governor André Franco Montoro International Airport",
+      "city": "São Paulo",
+      "country": "BR",
+      "region": "BR-SP",
+      "elevationFt": 2461,
+      "elevationM": 750,
+      "lat": -23.4313,
+      "lon": -46.47,
+      "runways": [
+        {
+          "le": "10L",
+          "he": "28R",
+          "leHeading": 74,
+          "heHeading": 254,
+          "lengthM": 3700,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "10R",
+          "he": "28L",
+          "leHeading": 74,
+          "heHeading": 254,
+          "lengthM": 3000,
+          "widthM": 45,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "CYYZ": {
+      "icao": "CYYZ",
+      "iata": "YYZ",
+      "name": "Toronto Pearson International Airport",
+      "city": "Toronto",
+      "country": "CA",
+      "region": "CA-ON",
+      "elevationFt": 569,
+      "elevationM": 173,
+      "lat": 43.6759,
+      "lon": -79.6294,
+      "runways": [
+        {
+          "le": "05",
+          "he": "23",
+          "leHeading": 47,
+          "heHeading": 227,
+          "lengthM": 3389,
+          "widthM": 61,
+          "surface": "ASP/CONC",
+          "lighted": true
+        },
+        {
+          "le": "15L",
+          "he": "33R",
+          "leHeading": 137,
+          "heHeading": 317,
+          "lengthM": 3368,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "06L",
+          "he": "24R",
+          "leHeading": 47,
+          "heHeading": 227,
+          "lengthM": 2956,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "15R",
+          "he": "33L",
+          "leHeading": 137,
+          "heHeading": 317,
+          "lengthM": 2770,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "06R",
+          "he": "24L",
+          "leHeading": 47,
+          "heHeading": 227,
+          "lengthM": 2743,
+          "widthM": 61,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "VECC": {
+      "icao": "VECC",
+      "iata": "CCU",
+      "name": "Netaji Subhash Chandra Bose International Airport",
+      "city": "Kolkata",
+      "country": "IN",
+      "region": "IN-WB",
+      "elevationFt": 16,
+      "elevationM": 5,
+      "lat": 22.654,
+      "lon": 88.4476,
+      "runways": [
+        {
+          "le": "01R",
+          "he": "19L",
+          "leHeading": 6,
+          "heHeading": 186,
+          "lengthM": 3633,
+          "widthM": 46,
+          "surface": "ASP",
+          "lighted": true
+        },
+        {
+          "le": "01L",
+          "he": "19R",
+          "leHeading": 6,
+          "heHeading": 186,
+          "lengthM": 2832,
+          "widthM": 46,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    },
+    "VAAH": {
+      "icao": "VAAH",
+      "iata": "AMD",
+      "name": "Sardar Vallabh Patel International Airport",
+      "city": "Ahmedabad",
+      "country": "IN",
+      "region": "IN-GJ",
+      "elevationFt": 189,
+      "elevationM": 58,
+      "lat": 23.0772,
+      "lon": 72.6347,
+      "runways": [
+        {
+          "le": "05",
+          "he": "23",
+          "leHeading": 45,
+          "heHeading": 225,
+          "lengthM": 3505,
+          "widthM": 46,
+          "surface": "ASP",
+          "lighted": true
+        }
+      ]
+    }
+  }
+}

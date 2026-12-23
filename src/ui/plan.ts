@@ -1,6 +1,7 @@
 import { AIRCRAFT, type AircraftId } from '../data/aircraft'
 import { AIRPORTS, type AirportId } from '../data/airports'
 import { WEATHER, type WeatherId } from '../data/weather'
+import { getRoute } from '../data/routes'
 import type { FlightMode, FlightTask } from '../sim/tasks'
 
 export interface FlightPlan {
@@ -10,6 +11,8 @@ export interface FlightPlan {
   hour: number
   mode: FlightMode
   taskId: string | null
+  /** Predefined simulator route id, or null for a local flight. */
+  routeId: string | null
 }
 
 export const DEFAULT_PLAN: FlightPlan = {
@@ -19,6 +22,7 @@ export const DEFAULT_PLAN: FlightPlan = {
   hour: 13.5,
   mode: 'free',
   taskId: null,
+  routeId: null,
 }
 
 export function planFromTask(task: FlightTask): FlightPlan {
@@ -29,6 +33,7 @@ export function planFromTask(task: FlightTask): FlightPlan {
     hour: task.hour,
     mode: task.mode,
     taskId: task.id,
+    routeId: null,
   }
 }
 
@@ -46,6 +51,7 @@ export function loadPlan(): FlightPlan {
       hour: typeof p.hour === 'number' && p.hour >= 0 && p.hour <= 24 ? p.hour : DEFAULT_PLAN.hour,
       mode: p.mode === 'training' || p.mode === 'challenge' || p.mode === 'mission' ? p.mode : 'free',
       taskId: typeof p.taskId === 'string' ? p.taskId : null,
+      routeId: typeof p.routeId === 'string' && getRoute(p.routeId) ? p.routeId : null,
     }
   } catch {
     return { ...DEFAULT_PLAN }

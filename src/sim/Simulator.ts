@@ -15,7 +15,9 @@ import {
 } from 'three'
 import { getAircraft, type AircraftId, type AircraftSpec } from '../data/aircraft'
 import type { AirportId } from '../data/airports'
+import { getRoute, routeToLocal, type SimulatorRoute } from '../data/routes'
 import type { WeatherId } from '../data/weather'
+import { Autopilot, autopilotConfigFor, wrapDeg, type ApLateral, type ApVertical, type AutopilotState } from './Autopilot'
 import { buildAircraft } from '../models'
 import type { AircraftModel } from '../models/types'
 import { AudioEngine } from './AudioEngine'
@@ -41,9 +43,81 @@ export interface SimConfig {
   hour: number
   quality: QualityLevel
   taskId?: string | null
+  /** Optional predefined simulator route (see src/data/routes.ts). */
+  routeId?: string | null
 }
 
 export type PauseReason = 'user' | 'debrief' | null
+
+export interface GuidanceWaypoint {
+  name: string
+  kind: 'airport' | 'enroute'
+  x: number
+  z: number
+  lat: number
+  lon: number
+}
+
+export interface GuidanceInfo {
+  routeId: string
+  routeName: string
+  from: string
+  to: string
+  waypointName: string
+  waypointIndex: number
+  waypointCount: number
+  /** Distance to the active waypoint, nautical miles. */
+  distanceNm: number
+  /** Current bearing to the active waypoint, degrees. */
+  bearingDeg: number
+  eteMin: number
+  etaLabel: string
+  totalNm: number
+  remainingNm: number
+  flownNm: number
+  complete: boolean
+  waypoints: GuidanceWaypoint[]
+}
+
+/** Session data handed to the app when the pilot exits the simulator. */
+export interface FlightSummary {
+  aircraftId: AircraftId
+  airportId: AirportId
+  from: string
+  to: string | null
+  routeId: string | null
+  routeName: string | null
+  mode: string
+  taskId: string | null
+  durationSec: number
+  distanceNm: number
+  landings: number
+  bestLanding: number
+  routeComplete: boolean
+  crashed: boolean
+  hour: number
+}
+
+export interface SimPerf {
+  fpsAvg: number
+  fpsLow1: number
+  frameMs: number
+  /** Main-thread time spent on input, physics, environment and camera updates. */
+  cpuMs: number
+  /** GPU time from EXT_disjoint_timer_query_webgl2 when the driver exposes it. */
+  gpuMs: number | null
+  heapMb: number | null
+  drawCalls: number
+  triangles: number
+  points: number
+  geometries: number
+  textures: number
+  programs: number
+  chunks: number
+  clouds: number
+  trees: number
+  rainDrops: number
+}
 
 export interface SimTelemetry {
   snap: FlightSnapshot
@@ -51,8 +125,14 @@ export interface SimTelemetry {
   paused: boolean
   pauseReason: PauseReason
   fps: number
+  perf: SimPerf
   taskId: string | null
   taskState: TaskState | null
+  autopilot: AutopilotState
+  /** NAV is selectable only while an active route has a remaining waypoint. */
+  navAvailable: boolean
+  guidance: GuidanceInfo | null
+  flightElapsed: number
   engineRunning: boolean
   gearTargetDown: boolean
   flapIndex: number
@@ -88,7 +168,22 @@ const GEAR_H = new Map<AircraftId, { dist: number; height: number; lookAhead: nu
 ])
 const ORBIT_R = new Map<AircraftId, number>([['c172', 16], ['b737', 70], ['f16', 23]])
 
+function audioSettings(s: GameSettings) {
+  return {
+    master: s.masterVolume,
+    engine: s.engineVolume,
+    environment: s.environmentVolume,
+    cockpit: s.cockpitVolume,
+    effects: s.effectsVolume,
+    warning: s.warningVolume,
+  }
+}
+
 const FIXED_DT = 1 / 120
+/** Maximum physics steps per rendered frame; longer hitches drop simulated time instead of spiralling. */
+const MAX_STEPS = 30
+/** Hard cap for a single frame's delta so tab switches do not fast-forward the flight. */
+const MAX_FRAME_DT = 0.25
 
 export class Simulator {
   private canvas: HTMLCanvasElement
@@ -104,6 +199,18 @@ export class Simulator {
   private input: InputManager
   private audio: AudioEngine
   private runner: TaskRunner | null = null
+  private autopilot: Autopilot
+  private route: SimulatorRoute | null = null
+  private routeWp: GuidanceWaypoint[] = []
+  private wpIndex = 1
+  private routeComplete = false
+  private flownMeters = 0
+  private landingCount = 0
+  private bestLandingScore = 0
+  private guidance: GuidanceInfo | null = null
+  private apPitch = 0
+  private apRoll = 0
+  private apYaw = 0
 
   private settings: GameSettings
   private raf = 0
@@ -156,6 +263,11 @@ export class Simulator {
   private dQuat = new Quaternion()
   private focusPos = new Vector3()
   private shakeT = 0
+  private shakeAmp = 0
+  // Interpolated render pose (physics previous -> current), never fed back into physics.
+  private renderPos = new Vector3()
+  private renderQuat = new Quaternion()
+  private renderAlpha = 0
 
   // perf
   private renderScale = 1
@@ -164,6 +276,18 @@ export class Simulator {
   private frames = 0
   private fpsClock = 0
   private adaptClock = 0
+  private frameSamples = new Float32Array(180)
+  private frameSampleCount = 0
+  private frameSampleIdx = 0
+  private frameMsAvg = 16.7
+  private fpsAvg = 60
+  private fpsLow1 = 60
+  private cpuMs = 0
+  private heapMb: number | null = null
+  private gpuMs: number | null = null
+  private gpuExt: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null
+  private gpuPending: WebGLQuery | null = null
+  private gpuActive: WebGLQuery | null = null
 
   private cockpitLight: PointLight
   private landingLight: SpotLight
@@ -196,6 +320,17 @@ export class Simulator {
     this.renderer.shadowMap.type = PCFShadowMap
     this.renderer.setPixelRatio(this.baseDpr)
 
+    // Optional GPU timing (Chrome exposes this on many discrete GPUs; absent elsewhere).
+    try {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext
+      if (gl && typeof gl.getExtension === 'function') {
+        const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2')
+        if (ext) this.gpuExt = ext as unknown as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number }
+      }
+    } catch {
+      this.gpuExt = null
+    }
+
     this.scene = new Scene()
     this.camera = new PerspectiveCamera(58, 1, 0.25, 32000)
 
@@ -224,6 +359,14 @@ export class Simulator {
 
     this.physics = new FlightPhysics(this.spec)
 
+    // Optional predefined simulator route. It must start at the selected airfield.
+    this.route = config.routeId ? getRoute(config.routeId) : null
+    if (this.route && this.route.from !== config.airportId) this.route = null
+    if (this.route) this.routeWp = routeToLocal(this.route, this.world.airport.lat, this.world.airport.lon)
+    const spawnAltFt =
+      (this.world.groundHeight(this.world.airportBuild.spawn.x, this.world.airportBuild.spawn.z) + this.spec.gearHeight) * 3.28084
+    this.autopilot = new Autopilot(autopilotConfigFor(this.spec.id), this.world.airportBuild.runway.heading, spawnAltFt)
+
     const task = getTask(config.taskId ?? undefined)
     this.runner = task ? new TaskRunner(task, this.world.airport, this.world.airportBuild.runway) : null
 
@@ -238,12 +381,7 @@ export class Simulator {
       runway: this.world.airportBuild.runway,
     }
 
-    this.audio = new AudioEngine(this.spec, this.world.weather, {
-      master: settings.masterVolume,
-      engine: settings.engineVolume,
-      wind: settings.windVolume,
-      warning: settings.warningVolume,
-    })
+    this.audio = new AudioEngine(this.spec, this.world.weather, audioSettings(settings))
 
     this.input = new InputManager(
       canvas,
@@ -388,7 +526,7 @@ export class Simulator {
   toggleBrake() {
     this.brakeLatch = !this.brakeLatch
     this.audio.playClunk('click')
-    this.events.onToast(this.brakeLatch ? 'Parking brake: SET' : 'Brakes: RELEASED', 'info')
+    this.events.onToast(this.brakeLatch ? 'Parking brake: SET' : 'Parking brake: RELEASED', 'info')
   }
 
   toggleEngine() {
@@ -451,6 +589,164 @@ export class Simulator {
     if (this.physicsPaused && this.pauseReason === 'debrief') this.setPaused(false)
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Route guidance & autopilot                                          */
+  /* ------------------------------------------------------------------ */
+
+  /** Bearing from the aircraft to the active route waypoint, degrees. */
+  private bearingToActiveWp(): number {
+    const wp = this.routeWp[Math.min(this.wpIndex, this.routeWp.length - 1)]
+    const p = this.physics.position
+    return ((Math.atan2(wp.x - p.x, -(wp.z - p.z)) * 180) / Math.PI + 360) % 360
+  }
+
+  private updateRouteProgress() {
+    const p = this.physics.position
+    while (this.wpIndex < this.routeWp.length) {
+      const wp = this.routeWp[this.wpIndex]
+      const last = this.wpIndex === this.routeWp.length - 1
+      const radius = last ? 2600 : 1700
+      if (Math.hypot(wp.x - p.x, wp.z - p.z) > radius) break
+      if (last) {
+        this.routeComplete = true
+        this.wpIndex = this.routeWp.length - 1
+        this.events.onToast(`Route complete: ${this.route?.to ?? ''}`, 'good')
+        this.audio.playChime(true)
+        break
+      }
+      this.wpIndex++
+      this.events.onToast(`Direct ${this.routeWp[this.wpIndex].name}`, 'info')
+    }
+  }
+
+  private buildGuidance(snap: FlightSnapshot): GuidanceInfo | null {
+    if (!this.route || !this.routeWp.length) return null
+    const lastIdx = this.routeWp.length - 1
+    const idx = Math.min(this.wpIndex, lastIdx)
+    const wp = this.routeWp[idx]
+    const dist = (a: GuidanceWaypoint, x: number, z: number) => Math.hypot(a.x - x, a.z - z)
+    let remainingM = this.routeComplete ? 0 : dist(wp, snap.x, snap.z)
+    for (let i = idx; i < lastIdx; i++) remainingM += dist(this.routeWp[i], this.routeWp[i + 1].x, this.routeWp[i + 1].z)
+    if (remainingM < 0) remainingM = 0
+    const remainingNm = remainingM / 1852
+    const cruiseKt = Math.max(40, this.spec.cruiseSpeed * 1.94384)
+    const eteMin = this.routeComplete ? 0 : (remainingNm / cruiseKt) * 60
+    const etaHour = (((this.hour + eteMin / 60) % 24) + 24) % 24
+    const hh = Math.floor(etaHour)
+    const mm = Math.floor((etaHour - hh) * 60)
+    const bearing = this.routeComplete ? ((Math.atan2(wp.x - snap.x, -(wp.z - snap.z)) * 180) / Math.PI + 360) % 360 : this.bearingToActiveWp()
+    return {
+      routeId: this.route.id,
+      routeName: this.route.name,
+      from: this.route.from,
+      to: this.route.to,
+      waypointName: this.routeComplete ? `${wp.name} (arrived)` : wp.name,
+      waypointIndex: idx,
+      waypointCount: this.routeWp.length,
+      distanceNm: this.routeComplete ? 0 : dist(wp, snap.x, snap.z) / 1852,
+      bearingDeg: bearing,
+      eteMin,
+      etaLabel: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
+      totalNm: this.route.distanceNm,
+      remainingNm,
+      flownNm: this.flownMeters / 1852,
+      complete: this.routeComplete,
+      waypoints: this.routeWp,
+    }
+  }
+
+  setAutopilot(on: boolean) {
+    if (this.physics.crashed) return
+    if (on) {
+      if (this.physics.onGround) {
+        this.events.onToast('Autopilot: airborne only. Take off or start a flight task', 'warn')
+        return
+      }
+      if (this.autopilot.state.engaged) return
+      const snap = this.physics.snapshot(this.env)
+      this.autopilot.engage(snap.altitude, snap.heading)
+      this.events.onToast(`Autopilot on: ${this.autopilot.state.lateral.toUpperCase()} + ALT ${Math.round(this.autopilot.state.targetAltFt)} ft`, 'good')
+      this.audio.playClunk('click')
+    } else if (this.autopilot.state.engaged) {
+      this.autopilot.disengage()
+      this.events.onToast('Autopilot off: manual control', 'info')
+      this.audio.playClunk('click')
+    }
+  }
+
+  toggleAutopilot() {
+    this.setAutopilot(!this.autopilot.state.engaged)
+  }
+
+  setApLateral(mode: ApLateral) {
+    if (mode === 'nav' && !(this.route && !this.routeComplete)) {
+      this.events.onToast('NAV armed needs an active route with a remaining waypoint', 'warn')
+      return
+    }
+    this.autopilot.state.lateral = mode
+    if (mode === 'nav' && this.route) {
+      const wp = this.routeWp[Math.min(this.wpIndex, this.routeWp.length - 1)]
+      this.events.onToast(`Autopilot NAV: tracking ${wp.name}`, 'info')
+    } else {
+      this.events.onToast(`Autopilot lateral: heading ${Math.round(this.autopilot.state.headingBug)}°`, 'info')
+    }
+  }
+
+  cycleApLateral() {
+    if (this.autopilot.state.lateral === 'hdg') this.setApLateral('nav')
+    else this.setApLateral('hdg')
+  }
+
+  setApVertical(mode: ApVertical) {
+    this.autopilot.state.vertical = mode
+    if (mode === 'alt') {
+      const snap = this.physics.snapshot(this.env)
+      this.autopilot.state.targetAltFt = Math.round(snap.altitude / 100) * 100
+      this.events.onToast(`Autopilot altitude hold: ${this.autopilot.state.targetAltFt} ft`, 'info')
+    } else {
+      this.autopilot.state.targetVsFpm = 0
+      this.events.onToast('Autopilot vertical speed: 0 fpm', 'info')
+    }
+  }
+
+  cycleApVertical() {
+    this.setApVertical(this.autopilot.state.vertical === 'alt' ? 'vs' : 'alt')
+  }
+
+  apNudgeHeading(delta: number) {
+    this.autopilot.nudgeHeading(delta)
+    this.events.onToast(`Heading bug ${Math.round(this.autopilot.state.headingBug)}°`, 'info')
+  }
+
+  apNudgeAltitude(delta: number) {
+    this.autopilot.nudgeAltitude(delta)
+  }
+
+  apNudgeVs(delta: number) {
+    this.autopilot.nudgeVs(delta)
+  }
+
+  /** Data handed back to the app for the local pilot log when leaving the sim. */
+  getFlightSummary(): FlightSummary {
+    return {
+      aircraftId: this.spec.id,
+      airportId: this.config.airportId,
+      from: this.world.airport.icao,
+      to: this.route ? this.route.to : null,
+      routeId: this.route?.id ?? null,
+      routeName: this.route?.name ?? null,
+      mode: this.runner?.task.mode ?? 'free',
+      taskId: this.config.taskId ?? null,
+      durationSec: this.flightElapsed,
+      distanceNm: this.flownMeters / 1852,
+      landings: this.landingCount,
+      bestLanding: this.bestLandingScore,
+      routeComplete: this.routeComplete,
+      crashed: this.physics.crashed,
+      hour: this.hour,
+    }
+  }
+
   resetFlight(initial = false) {
     const spec = this.spec
     const rw = this.world.airportBuild.runway
@@ -467,10 +763,12 @@ export class Simulator {
     this.crashNotified = false
     this.taskCompleteNotified = false
     this.landingPaused = false
+    this.takeoffCount = 0
     this.flightElapsed = 0
     this.propAngle = 0
     this.accumulator = 0
     this.shakeT = 0
+    this.shakeAmp = 0
     this.headYaw = 0
     this.headPitch = 0
 
@@ -484,7 +782,9 @@ export class Simulator {
       const gy = this.world.groundHeight(px, pz)
       const py = gy + air.aglFt * 0.3048 + spec.gearHeight
       const speed = air.speedKt * 0.514444
-      this.physics.reset(new Vector3(px, py, pz), h, speed, true)
+      // Airborne task start: the model knows it is not on the ground, so no
+      // spurious takeoff or touchdown event fires on the first physics step.
+      this.physics.reset(new Vector3(px, py, pz), h, speed, true, true, false)
       const throttle = 0.62
       const flaps = air.flaps ?? 0
       this.physics.throttle = throttle
@@ -493,16 +793,30 @@ export class Simulator {
       this.physics.gearTarget = 1
       this.physics.gearPosition = 1
       this.physics.rpm = spec.idleRpm + throttle * (spec.maxRpm - spec.idleRpm)
-      this.physics.onGround = false
       this.input.setThrottle(throttle)
       this.flapIndex = Math.round(flaps * spec.flapSteps)
       this.brakeLatch = false
     } else {
       const spawn = this.world.airportBuild.spawn
-      this.physics.reset(new Vector3(spawn.x, spawn.y + spec.gearHeight, spawn.z), h, 0, true)
+      // Spawn height comes from the same ground function physics uses, so the
+      // undercarriage starts exactly on the surface with no settle-jump.
+      const gy = this.world.groundHeight(spawn.x, spawn.z)
+      this.physics.reset(new Vector3(spawn.x, gy + spec.gearHeight, spawn.z), h, 0, true, false, false)
       this.input.setThrottle(0)
-      // Physics handles wasOnGround = true on reset
+      this.flapIndex = 0
+      this.brakeLatch = false
     }
+
+    this.wpIndex = 1
+    this.routeComplete = false
+    this.flownMeters = 0
+    this.landingCount = 0
+    this.bestLandingScore = 0
+    this.apPitch = 0
+    this.apRoll = 0
+    this.apYaw = 0
+    this.autopilot.reset(h, this.physics.position.y * 3.28084)
+    this.guidance = this.buildGuidance(this.physics.snapshot(this.env))
 
     if (!initial) {
       this.runner = task ? new TaskRunner(task, this.world.airport, this.world.airportBuild.runway) : null
@@ -514,6 +828,9 @@ export class Simulator {
     this.orbitZoom = 1
     this.wheelZoom = 1
     this.camBlend = 1
+
+    this.computeWind()
+    this.updateRenderPose(1)
 
     if (!initial && this.physicsPaused) {
       this.physicsPaused = false
@@ -536,12 +853,7 @@ export class Simulator {
       invertYaw: settings.invertYaw,
       enabled: !this.physicsPaused,
     })
-    this.audio.setSettings({
-      master: settings.masterVolume,
-      engine: settings.engineVolume,
-      wind: settings.windVolume,
-      warning: settings.warningVolume,
-    })
+    this.audio.setSettings(audioSettings(settings))
   }
 
   dispose() {
@@ -561,7 +873,11 @@ export class Simulator {
     this.model.dispose()
     this.world.dispose()
     this.scene.remove(this.model.group)
+    this.cockpitLight.dispose?.()
+    this.landingLight.dispose?.()
     this.renderer.dispose()
+    // Do not call forceContextLoss() here: React StrictMode remounts the screen
+    // on the same canvas, and a deliberately lost context cannot be recreated.
   }
 
   /* ------------------------------------------------------------------ */
@@ -604,6 +920,21 @@ export class Simulator {
       case 'brake':
         this.toggleBrake()
         break
+      case 'apMaster':
+        this.toggleAutopilot()
+        break
+      case 'apLateral':
+        this.cycleApLateral()
+        break
+      case 'apVertical':
+        this.cycleApVertical()
+        break
+      case 'apHeadingLeft':
+        this.apNudgeHeading(-5)
+        break
+      case 'apHeadingRight':
+        this.apNudgeHeading(5)
+        break
     }
   }
 
@@ -615,12 +946,30 @@ export class Simulator {
     this.raf = requestAnimationFrame(this.frame)
     const raw = (now - this.lastTime) / 1000
     this.lastTime = now
-    const dtRaw = Math.max(0.0005, Math.min(0.25, raw))
-    const dt = Math.min(0.05, dtRaw)
-    this.tick(dt, dtRaw)
+    const dtRaw = Math.max(0.0005, Math.min(MAX_FRAME_DT, raw))
+    this.tick(dtRaw)
   }
 
-  private tick(dt: number, dtRaw: number) {
+  /** Interpolated display pose. Camera and model read this; physics never does. */
+  private updateRenderPose(alpha: number) {
+    const p = this.physics
+    const dx = p.position.x - p.previousPosition.x
+    const dy = p.position.y - p.previousPosition.y
+    const dz = p.position.z - p.previousPosition.z
+    // Do not smear across a deliberate reposition (reset, dev teleport).
+    const jump = dx * dx + dy * dy + dz * dz
+    this.renderAlpha = Math.max(0, Math.min(1, jump > 25 ? 1 : alpha))
+    p.interpolatePose(this.renderAlpha, this.renderPos, this.renderQuat)
+  }
+
+  private tick(dtRaw: number) {
+    const frameStart = performance.now()
+    // Rolling frame-time window (last 180 frames) for average and 1% low FPS.
+    const sampleMs = Math.min(1000, Math.max(0.1, dtRaw * 1000))
+    this.frameSamples[this.frameSampleIdx] = sampleMs
+    this.frameSampleIdx = (this.frameSampleIdx + 1) % this.frameSamples.length
+    if (this.frameSampleCount < this.frameSamples.length) this.frameSampleCount++
+
     // FPS
     this.frames++
     this.fpsClock += dtRaw
@@ -628,37 +977,56 @@ export class Simulator {
       this.fps = this.frames / this.fpsClock
       this.frames = 0
       this.fpsClock = 0
+      const n = this.frameSampleCount
+      let sum = 0
+      for (let i = 0; i < n; i++) sum += this.frameSamples[i]
+      this.frameMsAvg = sum / Math.max(1, n)
+      this.fpsAvg = this.frameMsAvg > 0 ? 1000 / this.frameMsAvg : 0
+      const worstCount = Math.max(1, Math.ceil(n * 0.01))
+      const sorted = Array.from(this.frameSamples.subarray(0, n)).sort((a, b) => b - a)
+      let worst = 0
+      for (let i = 0; i < worstCount; i++) worst += sorted[i]
+      const worstMs = worst / worstCount
+      this.fpsLow1 = worstMs > 0 ? 1000 / worstMs : 0
+      const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory
+      this.heapMb = mem ? mem.usedJSHeapSize / 1048576 : null
     }
 
     const paused = this.physicsPaused
+    let stepped = 0
 
     if (!paused) {
-      this.flightElapsed += dt
-      this.input.update(dt)
-      this.accumulator += dt
-      let steps = 0
-      while (this.accumulator >= FIXED_DT && steps < 10) {
+      this.input.update(Math.min(dtRaw, 0.1))
+      // Real elapsed time feeds the accumulator so simulation speed is independent
+      // of frame rate. The old code clamped dt to 50 ms first, slowing flight at low FPS.
+      this.accumulator += dtRaw
+      while (this.accumulator >= FIXED_DT && stepped < MAX_STEPS) {
+        // Wind is part of the fixed-step simulation, not the render loop.
+        this.computeWind()
         this.stepPhysics(FIXED_DT)
         this.accumulator -= FIXED_DT
-        steps++
+        this.flightElapsed += FIXED_DT
+        stepped++
       }
-      if (steps >= 10) this.accumulator = 0
+      // Drop leftover backlog after a long hitch instead of spiralling.
+      if (this.accumulator >= FIXED_DT) this.accumulator %= FIXED_DT
     }
 
     // Mouse look/orbit always responsive
-    this.handleMouse(dt)
+    this.handleMouse(dtRaw)
 
-    // Sync visual model
+    // Display-only interpolated pose between the last two fixed physics steps.
+    this.updateRenderPose(paused ? 1 : this.accumulator / FIXED_DT)
     const snap = this.physics.snapshot(this.env)
-    this.syncModel(dt, snap)
+    this.guidance = this.buildGuidance(snap)
+    this.syncModel(dtRaw, snap)
 
     // Environment
-    this.computeWind()
     this.hour = this.config.hour + this.flightElapsed / 3600
-    this.focusPos.copy(this.physics.position)
-    this.updateCamera(dt, paused)
+    this.focusPos.copy(this.renderPos)
+    this.updateCamera(dtRaw, paused, snap)
     this.world.update(
-      paused ? dt * 0.25 : dt,
+      paused ? dtRaw * 0.25 : dtRaw,
       this.camera.position,
       this.focusPos,
       this.hour,
@@ -675,6 +1043,7 @@ export class Simulator {
     if (this.audio.running) {
       const pct = this.physics.rpm / this.spec.maxRpm
       const ab = this.spec.hasAfterburner ? Math.max(0, (this.physics.throttle - 0.92) / 0.08) * (this.engineOn ? 1 : 0) : 0
+      const gearWarning = !this.gearDown && !snap.onGround && snap.agl < 500 && snap.ias < 160
       this.audio.update(
         {
           rpmPct: pct,
@@ -686,6 +1055,8 @@ export class Simulator {
           overspeed: snap.overspeed,
           afterburner: ab,
           gForce: snap.gForce,
+          cockpit: this.cameraMode === 'cockpit',
+          gearWarning,
         },
         dtRaw,
       )
@@ -733,32 +1104,90 @@ export class Simulator {
       }
     }
 
-    // Render
+    // Render (optional GPU timer query when the driver supports it)
+    const gl = this.gpuExt ? (this.renderer.getContext() as WebGL2RenderingContext) : null
+    if (gl && this.gpuExt) {
+      try {
+        if (this.gpuPending) {
+          const disjoint = gl.getParameter(this.gpuExt.GPU_DISJOINT_EXT)
+          const available = gl.getQueryParameter(this.gpuPending, gl.QUERY_RESULT_AVAILABLE)
+          if (disjoint) {
+            gl.deleteQuery(this.gpuPending)
+            this.gpuPending = null
+          } else if (available) {
+            const ns = gl.getQueryParameter(this.gpuPending, gl.QUERY_RESULT) as number
+            this.gpuMs = ns / 1e6
+            gl.deleteQuery(this.gpuPending)
+            this.gpuPending = null
+          }
+        }
+        if (!this.gpuPending && this.gpuExt) {
+          const q = gl.createQuery()
+          if (q) {
+            gl.beginQuery(this.gpuExt.TIME_ELAPSED_EXT, q)
+            this.gpuActive = q
+          }
+        }
+      } catch {
+        this.gpuExt = null
+      }
+    }
+    this.cpuMs = this.cpuMs * 0.85 + (performance.now() - frameStart) * 0.15
     this.renderer.render(this.scene, this.camera)
+    if (gl && this.gpuExt && this.gpuActive) {
+      try {
+        gl.endQuery(this.gpuExt.TIME_ELAPSED_EXT)
+        this.gpuPending = this.gpuActive
+        this.gpuActive = null
+      } catch {
+        this.gpuActive = null
+      }
+    }
   }
 
   private stepPhysics(dt: number) {
-    const axes = this.input.getAxes()
+    const raw = this.input.getAxes()
+    let pitch = raw.pitch
+    let roll = raw.roll
+    let yaw = raw.yaw
+    if (this.autopilot.state.engaged) {
+      const pre = this.physics.snapshot(this.env)
+      if (pre.crashed || pre.onGround) {
+        this.autopilot.disengage()
+        this.events.onToast(`Autopilot disconnected${pre.crashed ? '' : ': weight on wheels'}`, 'warn')
+      } else {
+        const navHeading =
+          this.autopilot.state.lateral === 'nav' && this.route && !this.routeComplete ? this.bearingToActiveWp() : null
+        const out = this.autopilot.compute(pre, navHeading, dt)
+        pitch = out.pitch
+        roll = out.roll
+        yaw = out.yaw
+      }
+    }
+    this.apPitch = pitch
+    this.apRoll = roll
+    this.apYaw = yaw
     const inputs: ControlInputs = {
-      pitch: axes.pitch,
-      roll: axes.roll,
-      yaw: axes.yaw,
+      pitch,
+      roll,
+      yaw,
       throttle: this.input.throttle,
-      brake: this.input.brake || this.brakeLatch,
+      brake: this.input.brake,
+      parkingBrake: this.brakeLatch,
       flaps: this.flapIndex / Math.max(1, this.spec.flapSteps),
       gear: this.gearDown ? 1 : 0,
       airbrake: this.airbrakeOn ? 1 : 0,
       engineOn: this.physics.crashed ? false : this.engineOn,
     }
     this.physics.update(dt, this.env, inputs)
+    const vel = this.physics.velocity
+    this.flownMeters += Math.hypot(vel.x, vel.z) * dt
+    if (this.route && !this.routeComplete) this.updateRouteProgress()
 
     if (this.physics.consumeTakeoffEvent()) {
       this.takeoffCount++
-      if (this.takeoffCount > 0) {
-        this.events.onEvent({ type: 'takeoff' })
-        this.events.onToast('Positive rate, airborne', 'good')
-        void this.takeoffCount
-      }
+      this.events.onEvent({ type: 'takeoff' })
+      this.events.onToast('Positive rate, airborne', 'good')
     }
 
     if (this.runner) this.runner.update(this.physics.snapshot(this.env), dt)
@@ -766,6 +1195,8 @@ export class Simulator {
     const landed = this.physics.consumeLanding()
     if (landed) {
       this.runner?.onLanding(landed)
+      this.landingCount++
+      this.bestLandingScore = Math.max(this.bestLandingScore, landed.score)
       this.audio.playClunk('touchdown', landed.sinkRate)
       this.events.onLanding(landed)
       if (landed.grade === 'A') this.events.onToast(`Butter! ${landed.score}/100 on runway ${landed.runway || 'unknown'}`, 'good')
@@ -777,6 +1208,7 @@ export class Simulator {
       this.crashNotified = true
       const reason = this.physics.crashReason || 'Aircraft destroyed'
       this.engineOn = false
+      this.autopilot.disengage()
       this.audio.playClunk('crash')
       if (this.runner) this.runner.onCrash(reason)
       this.events.onEvent({ type: 'crash', reason })
@@ -800,22 +1232,21 @@ export class Simulator {
   private syncModel(dt: number, snapIn?: FlightSnapshot) {
     const snap = snapIn ?? this.physics.snapshot(this.env)
     const group = this.model.group
-    group.position.copy(this.physics.position)
-    group.quaternion.copy(this.physics.quaternion)
+    group.position.copy(this.renderPos)
+    group.quaternion.copy(this.renderQuat)
 
     const kind = this.spec.engineKind
     const pct = this.physics.rpm / this.spec.maxRpm
     const rate = kind === 'piston' ? (this.physics.rpm / 60) * Math.PI * 2 : 12 + pct * 68
-    this.propAngle += rate * Math.min(0.05, dt)
+    this.propAngle += rate * Math.min(0.1, dt)
     if (this.propAngle > Math.PI * 2 * 1000) this.propAngle -= Math.PI * 2 * 1000
 
     const ab = this.spec.hasAfterburner ? Math.max(0, (snap.throttle - 0.92) / 0.08) * (this.engineOn ? 1 : 0) : 0
-    const axes = this.input.getAxes()
     this.model.update(
       {
-        aileron: axes.roll,
-        elevator: axes.pitch,
-        rudder: axes.yaw,
+        aileron: this.autopilot.state.engaged ? this.apRoll : this.input.roll,
+        elevator: this.autopilot.state.engaged ? this.apPitch : this.input.pitch,
+        rudder: this.autopilot.state.engaged ? this.apYaw : this.input.yaw,
         flap: this.physics.flapPosition,
         gear: this.physics.gearPosition,
         propAngle: this.propAngle,
@@ -886,20 +1317,17 @@ export class Simulator {
     const cfg = GEAR_H.get(this.spec.id)!
     let amp = 0
     const stallAmt = snap.stallWarning || snap.stall ? 1 : 0
-    amp += stallAmt * (this.spec.id === 'c172' ? 0.03 : 0.02)
-    amp += this.world.weather.turbulence * Math.min(1, snap.ias / 140) * 0.025
-    amp += Math.min(1, snap.ias / 500) * 0.012
-    const g = Math.abs(snap.gForce - 1)
-    amp += Math.min(0.05, g * 0.02)
-    return amp / (cfg.dist / 15)
+    amp += stallAmt * 0.014
+    amp += this.world.weather.turbulence * Math.min(1, snap.ias / 160) * 0.016
+    return amp / Math.max(1, cfg.dist / 15)
   }
 
-  private updateCamera(dt: number, paused: boolean) {
+  private updateCamera(dt: number, paused: boolean, snap: FlightSnapshot) {
     const cam = this.camera
-    const q = this.physics.quaternion
-    const p = this.physics.position
+    // Camera reads only the interpolated display pose.
+    const q = this.renderQuat
+    const p = this.renderPos
     const mode = this.cameraMode
-    const snap = this.physics.snapshot(this.env)
     const D = this.dPos
     const DQ = this.dQuat
     const near = mode === 'cockpit' ? 0.035 : 0.2
@@ -965,14 +1393,18 @@ export class Simulator {
       DQ.setFromRotationMatrix(this.aimMat)
     }
 
-    // Shake
-    const shake = paused ? 0 : this.speedShake(snap) * (mode === 'cockpit' ? 0.22 : 1)
-    if (shake > 0.0001) {
+    // Ground-handling / aerodynamic buffet shake, smoothed so it never pops on.
+    const targetShake = paused ? 0 : this.speedShake(snap) * (mode === 'cockpit' ? 0.14 : 1)
+    this.shakeAmp += (targetShake - this.shakeAmp) * (1 - Math.exp(-dt * 6))
+    if (this.shakeAmp > 0.0003) {
       this.shakeT += dt
-      const sx = Math.sin(this.shakeT * 43.1) * shake + Math.sin(this.shakeT * 71.7) * shake * 0.5
-      const sy = Math.sin(this.shakeT * 37.3 + 1.7) * shake + Math.sin(this.shakeT * 63.9) * shake * 0.5
+      const s = this.shakeAmp
+      const sx = (Math.sin(this.shakeT * 31.1) + Math.sin(this.shakeT * 47.7 + 2.1) * 0.5) * s
+      const sy = (Math.sin(this.shakeT * 27.3 + 1.7) + Math.sin(this.shakeT * 53.9 + 0.4) * 0.5) * s
       this.tmpV.set(sx, sy, 0).applyQuaternion(DQ)
       D.add(this.tmpV)
+    } else if (paused) {
+      this.shakeAmp = 0
     }
 
     if (this.camBlend < 1) {
@@ -993,14 +1425,38 @@ export class Simulator {
   private pushTelemetry(snapIn?: FlightSnapshot) {
     if (this.disposed) return
     const snap = snapIn ?? this.physics.snapshot(this.env)
+    const info = this.renderer.info
+    const waterRain = this.world.rainPositions ? this.world.rainPositions.length / 3 : 0
     this.events.onTelemetry({
       snap,
       cameraMode: this.cameraMode,
       paused: this.physicsPaused,
       pauseReason: this.pauseReason,
       fps: this.fps,
+      perf: {
+        fpsAvg: this.fpsAvg,
+        fpsLow1: this.fpsLow1,
+        frameMs: this.frameMsAvg,
+        cpuMs: this.cpuMs,
+        gpuMs: this.gpuMs,
+        heapMb: this.heapMb,
+        drawCalls: info.render.calls,
+        triangles: info.render.triangles,
+        points: info.render.points,
+        geometries: info.memory.geometries,
+        textures: info.memory.textures,
+        programs: info.programs?.length ?? 0,
+        chunks: this.world.terrainChunkCount,
+        clouds: this.world.cloudCount,
+        trees: this.world.placedTrees,
+        rainDrops: waterRain,
+      },
       taskId: this.runner?.task.id ?? null,
       taskState: this.runner ? this.runner.getState() : null,
+      autopilot: { ...this.autopilot.state },
+      navAvailable: !!(this.route && !this.routeComplete),
+      guidance: this.guidance ? { ...this.guidance, waypoints: this.guidance.waypoints } : null,
+      flightElapsed: this.flightElapsed,
       engineRunning: this.engineOn,
       gearTargetDown: this.gearDown,
       flapIndex: this.flapIndex,

@@ -7,6 +7,7 @@ import { getTask, TASKS, type TaskState } from '../sim/tasks'
 import type { LandingReport, FlightSnapshot } from '../sim/physics'
 import { CAMERA_LABELS, Simulator, type SimConfig, type SimTelemetry, type SimUiEvent } from '../sim/Simulator'
 import type { GameSettings } from '../settings'
+import { QUALITY_PRESETS } from '../world/World'
 import { AirspeedIndicator, Altimeter, AttitudeIndicator, EngineGauge, FuelMiniGauge, HeadingIndicator, TurnCoordinator, VerticalSpeed } from './Instruments'
 import { MiniMap } from './MiniMap'
 import { TouchControls } from './TouchControls'
@@ -20,6 +21,7 @@ import {
   IconClose,
   IconEye,
   IconHelp,
+  IconMonitor,
   IconPause,
   IconReset,
   IconStar,
@@ -295,6 +297,7 @@ export function SimulatorScreen({ config, settings, onSettingsChange, onExit, on
   onTaskCompleteRef.current = onTaskComplete
 
   const [telemetry, setTelemetry] = useState<SimTelemetry | null>(null)
+  const [showPerf, setShowPerf] = useState(false)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [landingReport, setLandingReport] = useState<LandingReport | null>(null)
   const [pauseTab, setPauseTab] = useState<PauseTab>('home')
@@ -502,8 +505,48 @@ export function SimulatorScreen({ config, settings, onSettingsChange, onExit, on
               </span>
               <span>{Math.round(telemetry.fps)} FPS</span>
               <span>{Math.round(telemetry.renderScale * 100)}% res</span>
+              <button
+                type="button"
+                className={`perf-toggle ${showPerf ? 'is-on' : ''}`}
+                onClick={() => setShowPerf((v) => !v)}
+                aria-expanded={showPerf}
+                title="Performance monitor"
+              >
+                Perf
+              </button>
             </div>
           </div>
+
+          {showPerf && (
+            <div className="perf-panel panel" role="status" aria-label="Performance monitor">
+              <div className="perf-head">
+                <span>Performance monitor</span>
+                <small>
+                  {QUALITY_PRESETS[telemetry.quality].label} · {Math.round(telemetry.renderScale * 100)}% res
+                </small>
+              </div>
+              <dl className="perf-grid">
+                <div><dt>Avg FPS</dt><dd>{telemetry.perf.fpsAvg.toFixed(1)}</dd></div>
+                <div><dt>1% low</dt><dd>{telemetry.perf.fpsLow1.toFixed(1)}</dd></div>
+                <div><dt>Frame time</dt><dd>{telemetry.perf.frameMs.toFixed(1)} ms</dd></div>
+                <div><dt>CPU update</dt><dd>{telemetry.perf.cpuMs.toFixed(2)} ms</dd></div>
+                <div><dt>GPU time</dt><dd>{telemetry.perf.gpuMs != null ? `${telemetry.perf.gpuMs.toFixed(2)} ms` : 'n/a'}</dd></div>
+                <div><dt>JS heap</dt><dd>{telemetry.perf.heapMb != null ? `${telemetry.perf.heapMb.toFixed(0)} MB` : 'n/a'}</dd></div>
+                <div><dt>Draw calls</dt><dd>{telemetry.perf.drawCalls}</dd></div>
+                <div><dt>Triangles</dt><dd>{telemetry.perf.triangles.toLocaleString('en-US')}</dd></div>
+                <div><dt>Geometries</dt><dd>{telemetry.perf.geometries}</dd></div>
+                <div><dt>Textures</dt><dd>{telemetry.perf.textures}</dd></div>
+                <div><dt>Shaders</dt><dd>{telemetry.perf.programs}</dd></div>
+                <div><dt>Terrain meshes</dt><dd>{telemetry.perf.chunks}</dd></div>
+                <div><dt>Clouds</dt><dd>{telemetry.perf.clouds}</dd></div>
+                <div><dt>Trees</dt><dd>{telemetry.perf.trees}</dd></div>
+                <div><dt>Rain drops</dt><dd>{telemetry.perf.rainDrops}</dd></div>
+              </dl>
+              <p className="perf-note">
+                Frame statistics are measured live in this browser. GPU time is shown only when the driver exposes EXT_disjoint_timer_query.
+              </p>
+            </div>
+          )}
 
           {/* ----------------------------- Top-right ----------------------------- */}
           <div className="sim-quickbar">
@@ -521,6 +564,16 @@ export function SimulatorScreen({ config, settings, onSettingsChange, onExit, on
               <IconHelp size={17} />
               <span className="qbtn-lbl">Controls</span>
               <kbd>/</kbd>
+            </button>
+            <button
+              type="button"
+              className={`qbtn ${showPerf ? 'is-on' : ''}`}
+              onClick={() => setShowPerf((v) => !v)}
+              title="Performance monitor"
+              aria-expanded={showPerf}
+            >
+              <IconMonitor size={17} />
+              <span className="qbtn-lbl">Perf</span>
             </button>
             <button type="button" className="qbtn qbtn-pause" onClick={() => simRef.current?.setPaused(true, 'user')} title="Pause (P)">
               <IconPause size={17} />
@@ -847,7 +900,7 @@ export function SimulatorScreen({ config, settings, onSettingsChange, onExit, on
                         </h3>
                         <p className="pause-sub">
                           Runway {airport.runways[0].designator[0]} · {weather.name} · {formatHour(telemetry.hour)} local ·{' '}
-                          {telemetry.quality} graphics
+                          {QUALITY_PRESETS[telemetry.quality].label} graphics
                         </p>
                         <div className="pause-stats">
                           <div>

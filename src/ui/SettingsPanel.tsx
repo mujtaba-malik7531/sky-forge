@@ -1,5 +1,5 @@
 import { useEffect, type CSSProperties } from 'react'
-import { QUALITY_PRESETS, type QualityLevel } from '../world/World'
+import { QUALITY_ORDER, QUALITY_PRESETS } from '../world/World'
 import type { GameSettings } from '../settings'
 import { IconClose, IconMonitor, IconVolume, IconGauge, IconReset } from './Icons'
 
@@ -61,8 +61,6 @@ export function Toggle({ label, hint, checked, onChange }: { label: string; hint
   )
 }
 
-const QUALITY_ORDER: QualityLevel[] = ['low', 'medium', 'high']
-
 export function SettingsPanel({ settings, onChange, onClose, inSim = false }: Props) {
   useEffect(() => {
     if (!onClose) return
@@ -105,7 +103,7 @@ export function SettingsPanel({ settings, onChange, onClose, inSim = false }: Pr
                     onClick={() => onChange({ quality: q })}
                   >
                     <b>{QUALITY_PRESETS[q].label}</b>
-                    <small>{q === 'low' ? '30+ FPS' : q === 'medium' ? 'Balanced' : 'Max detail'}</small>
+                    <small>{QUALITY_PRESETS[q].description.split(' · ')[1] ?? ''}</small>
                   </button>
                 ))}
               </div>
@@ -173,13 +171,31 @@ export function SettingsPanel({ settings, onChange, onClose, inSim = false }: Pr
               onChange={(v) => onChange({ engineVolume: v })}
             />
             <Slider
-              label="Wind & rain"
-              value={settings.windVolume}
+              label="Environment (wind, rain)"
+              value={settings.environmentVolume}
               min={0}
               max={1}
               step={0.02}
-              display={`${Math.round(settings.windVolume * 100)}%`}
-              onChange={(v) => onChange({ windVolume: v })}
+              display={`${Math.round(settings.environmentVolume * 100)}%`}
+              onChange={(v) => onChange({ environmentVolume: v })}
+            />
+            <Slider
+              label="Cockpit ambience"
+              value={settings.cockpitVolume}
+              min={0}
+              max={1}
+              step={0.02}
+              display={`${Math.round(settings.cockpitVolume * 100)}%`}
+              onChange={(v) => onChange({ cockpitVolume: v })}
+            />
+            <Slider
+              label="Effects (gear, flaps, touchdown)"
+              value={settings.effectsVolume}
+              min={0}
+              max={1}
+              step={0.02}
+              display={`${Math.round(settings.effectsVolume * 100)}%`}
+              onChange={(v) => onChange({ effectsVolume: v })}
             />
             <Slider
               label="Warnings & alerts"
@@ -190,7 +206,10 @@ export function SettingsPanel({ settings, onChange, onClose, inSim = false }: Pr
               display={`${Math.round(settings.warningVolume * 100)}%`}
               onChange={(v) => onChange({ warningVolume: v })}
             />
-            <p className="settings-note">All sounds are synthesised live in your browser: engine, wind, rain, stall horn and gear clunks.</p>
+            <p className="settings-note">
+              All sounds are synthesised live in your browser. Engine layers, wind and rain, cockpit ambience, mechanical effects and
+              warnings each have their own mix bus.
+            </p>
           </section>
         </div>
       </div>
